@@ -21,14 +21,14 @@ form.addEventListener("submit", (event) => {
   try {
     const parsed = new URL(rawUrl);
     if (!["http:", "https:"].includes(parsed.protocol)) {
-      showFeedback("please enter a valid http or https firmware link.");
+      showFeedback("Please enter a valid HTTP or HTTPS firmware URL.");
       return;
     }
     showFeedback(
-      `url accepted (${parsed.hostname}). backend range-request inspection is not connected yet.`
+      `URL accepted (${parsed.hostname}). Remote range-request inspection is not connected yet.`
     );
   } catch {
-    showFeedback("that does not look like a valid url.");
+    showFeedback("Please enter a valid URL.");
   }
 });
 
