@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>imgfetch — Direct Android Partition Extractor</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,14 +17,10 @@
     <header class="topbar glass-surface">
       <div class="brand-group">
         <span class="brand-name">imgfetch</span>
-        <span class="brand-tag">HTTP Range Extractor</span>
+        <span class="brand-sub">HTTP Range Extractor</span>
       </div>
 
       <div class="topbar-actions">
-        <button type="button" id="capacity-preview-btn" class="icon-pill" title="Preview capacity status">
-          <span class="dot-live"></span>
-          <span>60m TTL</span>
-        </button>
         <button type="button" id="theme-toggle" class="icon-pill" aria-label="Toggle color theme">
           <svg id="icon-sun" class="theme-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="12" cy="12" r="4"></circle>
@@ -35,14 +35,14 @@
     </header>
 
     <main class="content-grid">
-      <section class="hero-block">
-        <h1>Fetch exact <code>.img</code> partitions without downloading the full ROM.</h1>
-        <p class="hero-sub">
-          Inspect recovery or OTA firmware archives directly via HTTP Range requests and extract only the images you need.
-        </p>
-      </section>
-
       <section class="glass-panel url-panel" aria-label="Firmware link input">
+        <div class="inspect-header">
+          <button type="button" id="capacity-preview-btn" class="ttl-tag" title="Preview capacity status">
+            <span class="dot-live"></span>
+            <span>60m TTL</span>
+          </button>
+        </div>
+
         <form id="firmware-form" class="url-form">
           <div class="input-wrapper">
             <input
@@ -116,16 +116,16 @@
 
           <div class="toolbar-controls">
             <button type="button" id="select-mode-btn" class="tool-chip" aria-pressed="false">
-              Select Mode
+              Select
             </button>
             <button type="button" id="select-common-btn" class="tool-chip" disabled>
-              Select Common
+              Common
             </button>
             <button type="button" id="select-all-btn" class="tool-chip" disabled>
-              Select All
+              All
             </button>
             <button type="button" id="deselect-all-btn" class="tool-chip" disabled>
-              Deselect All
+              None
             </button>
           </div>
         </div>
@@ -159,7 +159,7 @@
             <h2>History</h2>
             <span id="history-count" class="muted-count">Recent sessions</span>
           </div>
-          <button type="button" id="clear-history-btn" class="tool-chip">Clear History</button>
+          <button type="button" id="clear-history-btn" class="tool-chip">Clear</button>
         </div>
         <div id="history-list" class="history-list">
           <div class="empty-state">No firmware links inspected yet.</div>
