@@ -60,18 +60,39 @@
         </form>
 
         <div id="rom-card" class="rom-banner hidden">
-          <div class="rom-logo-wrap">
-            <img id="rom-logo" class="rom-logo hidden" alt="OEM logo" />
-            <div id="rom-fallback-icon" class="rom-fallback">?</div>
-          </div>
-          <div class="rom-details">
-            <div class="rom-title-row">
-              <span id="rom-company" class="rom-company">Unknown Vendor</span>
-              <span id="rom-badge" class="rom-badge">Unknown ROM</span>
+          <div class="rom-top">
+            <div class="rom-logo-wrap">
+              <img id="rom-logo" class="rom-logo hidden" alt="OEM logo" />
+              <div id="rom-fallback-icon" class="rom-fallback">?</div>
             </div>
-            <p id="rom-archive-name" class="rom-filename">firmware.zip</p>
+            <div class="rom-details">
+              <div class="rom-title-row">
+                <span id="rom-company" class="rom-company">Unknown Vendor</span>
+                <span id="rom-badge" class="rom-badge">Unknown ROM</span>
+              </div>
+              <p id="rom-archive-name" class="rom-filename">firmware.zip</p>
+            </div>
+            <div class="rom-size-pill" id="rom-size">0 GB</div>
           </div>
-          <div class="rom-size-pill" id="rom-size">0 GB</div>
+
+          <div id="dev-clues" class="dev-clues">
+            <div class="dev-pill">
+              <span>Codename</span>
+              <strong id="dev-codename">—</strong>
+            </div>
+            <div class="dev-pill">
+              <span>Build</span>
+              <strong id="dev-build">—</strong>
+            </div>
+            <div class="dev-pill">
+              <span>Format</span>
+              <strong id="dev-format">—</strong>
+            </div>
+            <div class="dev-pill">
+              <span>Entries</span>
+              <strong id="dev-entries">—</strong>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -103,6 +124,9 @@
             <button type="button" id="select-all-btn" class="tool-chip" disabled>
               Select All
             </button>
+            <button type="button" id="deselect-all-btn" class="tool-chip" disabled>
+              Deselect All
+            </button>
           </div>
         </div>
 
@@ -128,6 +152,19 @@
           </div>
         </div>
       </section>
+
+      <section class="glass-panel history-panel">
+        <div class="toolbar">
+          <div class="toolbar-title">
+            <h2>History</h2>
+            <span id="history-count" class="muted-count">Recent sessions</span>
+          </div>
+          <button type="button" id="clear-history-btn" class="tool-chip">Clear History</button>
+        </div>
+        <div id="history-list" class="history-list">
+          <div class="empty-state">No firmware links inspected yet.</div>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
@@ -143,6 +180,8 @@
         <a href="https://github.com/kidd0ias/imgfetch" target="_blank" rel="noopener noreferrer" class="credit-link">
           Repository
         </a>
+        <span class="sep">•</span>
+        <span class="license-tag">MIT License</span>
       </div>
       <p class="ai-credit">Also thanks for the help of AI.</p>
     </footer>
