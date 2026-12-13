@@ -16,6 +16,11 @@ const romBadge = document.getElementById("rom-badge");
 const romArchiveName = document.getElementById("rom-archive-name");
 const romSize = document.getElementById("rom-size");
 
+const devCodename = document.getElementById("dev-codename");
+const devBuild = document.getElementById("dev-build");
+const devFormat = document.getElementById("dev-format");
+const devEntries = document.getElementById("dev-entries");
+
 const downloadReadyCard = document.getElementById("download-ready-card");
 const downloadTitle = document.getElementById("download-title");
 const downloadLink = document.getElementById("download-link");
@@ -29,15 +34,22 @@ const partitionSearch = document.getElementById("partition-search");
 const selectModeBtn = document.getElementById("select-mode-btn");
 const selectCommonBtn = document.getElementById("select-common-btn");
 const selectAllBtn = document.getElementById("select-all-btn");
+const deselectAllBtn = document.getElementById("deselect-all-btn");
 const batchBar = document.getElementById("batch-bar");
 const selectedCounter = document.getElementById("selected-counter");
 const clearSelectionBtn = document.getElementById("clear-selection-btn");
 const extractSelectedBtn = document.getElementById("extract-selected-btn");
 
+const historyList = document.getElementById("history-list");
+const historyCount = document.getElementById("history-count");
+const clearHistoryBtn = document.getElementById("clear-history-btn");
+
 const capacityPreviewBtn = document.getElementById("capacity-preview-btn");
 const capacityModal = document.getElementById("capacity-modal");
 const closeModalBtn = document.getElementById("close-modal-btn");
 const toastContainer = document.getElementById("toast-container");
+
+const HISTORY_STORAGE_KEY = "imgfetch-history-v1";
 
 let currentUrl = "";
 let allPartitions = [];
@@ -54,8 +66,7 @@ function applyTheme(theme) {
   iconMoon.classList.toggle("hidden", isLight);
 }
 
-const savedTheme = localStorage.getItem("imgfetch-theme") || "dark";
-applyTheme(savedTheme);
+applyTheme(localStorage.getItem("imgfetch-theme") || "dark");
 
 themeToggle.addEventListener("click", () => {
   const next = htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
@@ -87,6 +98,74 @@ function formatBytes(bytes) {
   return `${val.toFixed(1)} ${units[idx]}`;
 }
 
+function loadHistory() {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveToHistory(entry) {
+  const items = loadHistory().filter((x) => x.url !== entry.url);
+  items.unshift(entry);
+  localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(items.slice(0, 8)));
+  renderHistory();
+}
+
+function renderHistory() {
+  const items = loadHistory();
+  historyCount.textContent = `${items.length} saved`;
+  historyList.innerHTML = "";
+
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No firmware links inspected yet.";
+    historyList.appendChild(empty);
+    return;
+  }
+
+  items.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "history-item";
+
+    const info = document.createElement("div");
+    info.className = "history-info";
+
+    const title = document.createElement("div");
+    title.className = "history-title";
+    title.textContent = `${item.company} — ${item.rom} (${item.archive_name})`;
+
+    const urlText = document.createElement("div");
+    urlText.className = "history-url";
+    urlText.textContent = item.url;
+
+    info.appendChild(title);
+    info.appendChild(urlText);
+
+    const action = document.createElement("span");
+    action.className = "history-action";
+    action.textContent = "Inspect";
+
+    row.appendChild(info);
+    row.appendChild(action);
+    row.addEventListener("click", () => {
+      urlInput.value = item.url;
+      runInspect(item.url);
+    });
+    historyList.appendChild(row);
+  });
+}
+
+renderHistory();
+
+clearHistoryBtn.addEventListener("click", () => {
+  localStorage.removeItem(HISTORY_STORAGE_KEY);
+  renderHistory();
+  showToast("Cleared history");
+});
+
 function startTtlTimer(seconds) {
   if (ttlInterval) clearInterval(ttlInterval);
   let remaining = seconds;
@@ -116,6 +195,12 @@ function renderRomInfo(rom, archiveSize) {
   romArchiveName.textContent = rom.archive_name;
   romSize.textContent = formatBytes(archiveSize);
 
+  const dev = rom.dev || {};
+  devCodename.textContent = dev.codename || "Not detected";
+  devBuild.textContent = dev.build_id || "Not detected";
+  devFormat.textContent = dev.package_type || "Archive";
+  devEntries.textContent = String(dev.archive_entries ?? 0);
+
   if (rom.known && rom.logo_url) {
     romLogo.src = rom.logo_url;
     romLogo.classList.remove("hidden");
@@ -135,6 +220,7 @@ function renderRomInfo(rom, archiveSize) {
 function updateSelectionUi() {
   selectModeBtn.classList.toggle("active", selectMode);
   selectModeBtn.setAttribute("aria-pressed", String(selectMode));
+  deselectAllBtn.disabled = selectedSet.size === 0;
   selectedCounter.textContent = `${selectedSet.size} selected`;
   batchBar.classList.toggle("hidden", !selectMode || selectedSet.size === 0);
 }
@@ -244,10 +330,7 @@ async function extractPartitions(partitionNames) {
   }
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const rawUrl = urlInput.value.trim();
-
+async function runInspect(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     if (!["http:", "https:"].includes(parsed.protocol)) {
@@ -291,6 +374,13 @@ form.addEventListener("submit", async (event) => {
     selectCommonBtn.disabled = false;
     selectAllBtn.disabled = false;
 
+    saveToHistory({
+      url: rawUrl,
+      company: data.rom.company,
+      rom: data.rom.rom,
+      archive_name: data.rom.archive_name,
+    });
+
     renderPartitions();
     updateSelectionUi();
     showToast(`Detected ${data.rom.rom} (${allPartitions.length} partitions)`);
@@ -300,6 +390,11 @@ form.addEventListener("submit", async (event) => {
     inspectBtn.disabled = false;
     inspectBtn.textContent = "Inspect";
   }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  runInspect(urlInput.value.trim());
 });
 
 partitionSearch.addEventListener("input", renderPartitions);
@@ -313,6 +408,48 @@ selectModeBtn.addEventListener("click", () => {
   if (!selectMode) selectedSet.clear();
   renderPartitions();
   updateSelectionUi();
+  showToast(selectMode ? "Select Mode enabled" : "Select Mode off");
+});
+
+selectCommonBtn.addEventListener("click", () => {
+  selectMode = true;
+  selectedSet.clear();
+  allPartitions.forEach((p) => {
+    if (p.common) selectedSet.add(p.name);
+  });
+  renderPartitions();
+  updateSelectionUi();
+  showToast(`Selected ${selectedSet.size} common partitions`);
+});
+
+selectAllBtn.addEventListener("click", () => {
+  selectMode = true;
+  selectedSet = new Set(allPartitions.map((p) => p.name));
+  renderPartitions();
+  updateSelectionUi();
+  showToast(`Selected all ${selectedSet.size} partitions`);
+});
+
+function clearAllSelections() {
+  selectedSet.clear();
+  renderPartitions();
+  updateSelectionUi();
+  showToast("Deselected all partitions");
+}
+
+deselectAllBtn.addEventListener("click", clearAllSelections);
+clearSelectionBtn.addEventListener("click", clearAllSelections);
+
+extractSelectedBtn.addEventListener("click", () => {
+  extractPartitions(Array.from(selectedSet));
+});
+
+capacityPreviewBtn.addEventListener("click", () => toggleCapacityModal(true));
+closeModalBtn.addEventListener("click", () => toggleCapacityModal(false));
+capacityModal.addEventListener("click", (event) => {
+  if (event.target === capacityModal) toggleCapacityModal(false);
+});
+();
   showToast(selectMode ? "Select Mode enabled" : "Select Mode off");
 });
 
