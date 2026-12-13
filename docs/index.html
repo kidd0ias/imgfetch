@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>imgfetch — fetch .img partitions without full ROM downloads</title>
+  <title>imgfetch — Extract Android Firmware Partitions Directly</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,21 +13,21 @@
         <span class="brand-title">imgfetch</span>
         <span class="brand-author">by kidd0ias</span>
       </div>
-      <span class="status-pill">ui preview</span>
+      <span class="status-pill">UI Preview</span>
     </header>
 
     <main class="main-container">
       <section class="hero">
-        <p class="eyebrow">a tool that fetches .img for you</p>
-        <h1>grab only the partition you need</h1>
+        <p class="eyebrow">A tool that fetches .img files for you</p>
+        <h1>Extract Only the Partition You Need</h1>
         <p class="subtitle">
-          paste a recovery or ota firmware zip link to inspect partitions and pull specific images like boot, init_boot, vendor_boot, or dtbo without downloading gigabytes of firmware
+          Provide a direct recovery or OTA firmware ZIP link to inspect available partitions and download specific images such as boot, init_boot, vendor_boot, or dtbo without downloading the entire ROM package.
         </p>
       </section>
 
-      <section class="card" aria-label="firmware link input">
+      <section class="card" aria-label="Firmware link input">
         <form id="firmware-form" class="url-form">
-          <label for="firmware-url" class="input-label">recovery / ota firmware .zip url</label>
+          <label for="firmware-url" class="input-label">Recovery / OTA Firmware .zip URL</label>
           <div class="input-row">
             <input
               id="firmware-url"
@@ -36,28 +36,28 @@
               placeholder="https://example.com/firmware-ota.zip"
               required
             />
-            <button type="submit" class="btn-primary">inspect archive</button>
+            <button type="submit" class="btn-primary">Inspect Archive</button>
           </div>
         </form>
 
         <div id="feedback-banner" class="feedback hidden" role="status" aria-live="polite"></div>
 
-        <div class="step-strip" aria-label="planned steps">
+        <div class="step-strip" aria-label="Extraction workflow">
           <div class="step-item active">
             <span class="step-num">01</span>
-            <span class="step-text">paste zip url</span>
+            <span class="step-text">Enter ZIP URL</span>
           </div>
           <div class="step-item">
             <span class="step-num">02</span>
-            <span class="step-text">range scan</span>
+            <span class="step-text">Range Inspection</span>
           </div>
           <div class="step-item">
             <span class="step-num">03</span>
-            <span class="step-text">pick .img</span>
+            <span class="step-text">Select .img</span>
           </div>
           <div class="step-item">
             <span class="step-num">04</span>
-            <span class="step-text">download (2h ttl)</span>
+            <span class="step-text">Download (2h TTL)</span>
           </div>
         </div>
       </section>
@@ -65,11 +65,11 @@
       <section class="preview-grid">
         <div class="card preview-panel">
           <div class="panel-header">
-            <h2>partitions</h2>
-            <span class="panel-meta">awaiting link</span>
+            <h2>Available Partitions</h2>
+            <span class="panel-meta">Awaiting URL</span>
           </div>
           <p class="panel-copy">
-            once range inspection is connected, available partitions from payload.bin will appear here for selection
+            Once remote range inspection is connected, partitions detected inside payload.bin will appear here for selection.
           </p>
           <div class="chip-list">
             <span class="chip disabled">boot.img</span>
@@ -82,15 +82,15 @@
 
         <div class="card preview-panel">
           <div class="panel-header">
-            <h2>session &amp; ttl</h2>
-            <span class="panel-meta">2h auto-delete</span>
+            <h2>Session &amp; Retention</h2>
+            <span class="panel-meta">2-Hour TTL</span>
           </div>
           <p class="panel-copy">
-            extracted images stay available for 2 hours before automatic cleanup. if capacity is full, a notice will ask you to retry in 1–2 hours
+            Extracted partition images are automatically deleted after 2 hours. When server capacity is reached, a notice will prompt you to try again in 1–2 hours.
           </p>
           <div class="actions-row">
             <button type="button" id="demo-full-btn" class="btn-secondary">
-              preview capacity notice
+              Preview Capacity Notice
             </button>
           </div>
         </div>
@@ -99,16 +99,15 @@
 
     <div id="capacity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-card">
-        <h3 id="modal-title">server at full capacity</h3>
+        <h3 id="modal-title">Server at Full Capacity</h3>
         <p>
-          imgfetch is currently at full usage and cannot process new extractions right now. please try again in 1–2 hours.
+          imgfetch is currently at maximum usage and cannot process new extraction requests right now. Please try again in 1–2 hours.
         </p>
-        <button type="button" id="close-modal-btn" class="btn-primary">got it</button>
+        <button type="button" id="close-modal-btn" class="btn-primary">Understood</button>
       </div>
     </div>
   </div>
 
   <script src="app.js"></script>
 </body>
-  </html>
-  
+</html>
