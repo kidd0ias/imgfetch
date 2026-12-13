@@ -101,17 +101,23 @@ body {
 }
 
 .brand-name {
-  font-size: 1.2rem;
-  font-weight: 800;
+  font-family: "Albert Sans", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 900;
   letter-spacing: -0.025em;
 }
 
-.brand-tag {
-  font-size: 0.75rem;
+.range-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
   color: var(--text-dim);
   background: var(--bg-subtle);
-  padding: 3px 9px;
+  border: 1px solid var(--line-soft);
+  padding: 3px 10px;
   border-radius: 999px;
+  letter-spacing: 0.01em;
 }
 
 .topbar-actions {
@@ -145,6 +151,7 @@ body {
   height: 7px;
   border-radius: 50%;
   background: var(--ok-dot);
+  flex-shrink: 0;
 }
 
 .theme-icon {
@@ -153,42 +160,44 @@ body {
 }
 
 .content-grid {
-  margin-top: 32px;
+  margin-top: 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   flex: 1;
 }
 
-.hero-block {
-  padding: 4px 4px 8px;
-}
-
-h1 {
-  font-size: clamp(1.55rem, 3.6vw, 2.15rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-
-h1 code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
-  background: var(--bg-subtle);
-  padding: 2px 7px;
-  border-radius: 7px;
-}
-
-.hero-sub {
-  margin-top: 8px;
-  color: var(--text-dim);
-  font-size: 0.94rem;
-  max-width: 64ch;
-}
-
 .glass-panel {
   border-radius: var(--radius-xl);
   padding: 20px;
+}
+
+.inspect-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+
+.ttl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-subtle);
+  color: var(--text-dim);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ttl-tag:hover {
+  color: var(--text-main);
+  background: var(--accent-soft);
+  border-color: var(--line-active);
 }
 
 .input-wrapper {
@@ -628,6 +637,8 @@ h2 {
 .credits-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 7px;
 }
 
@@ -784,4 +795,3 @@ h2 {
     max-width: none;
   }
   }
-  
