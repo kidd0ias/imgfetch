@@ -2,10 +2,11 @@ import os
 import shutil
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 TEMP_DIR = Path("/tmp/imgfetch_sessions")
-TTL_SECONDS = 2 * 60 * 60
+TTL_SECONDS = 60 * 60
 MAX_ACTIVE_JOBS = 2
 MIN_FREE_BYTES = 600 * 1024 * 1024
 
@@ -47,6 +48,20 @@ def create_job_dir() -> tuple[str, Path]:
     job_path = TEMP_DIR / job_id
     job_path.mkdir(parents=True, exist_ok=True)
     return job_id, job_path
+
+
+def bundle_files(job_dir: Path, file_paths: list[Path], zip_name: str = "imgfetch_partitions.zip") -> Path:
+    bundle_path = job_dir / zip_name
+    with zipfile.ZipFile(bundle_path, "w", compression=zipfile.ZIP_STORED) as zf:
+        for fp in file_paths:
+            if fp.is_file():
+                zf.write(fp, arcname=fp.name)
+    for fp in file_paths:
+        try:
+            fp.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return bundle_path
 
 
 def get_job_file(job_id: str, filename: str) -> Path | None:
