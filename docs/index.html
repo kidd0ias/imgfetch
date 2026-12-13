@@ -1,112 +1,165 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>imgfetch — Extract Android Firmware Partitions Directly</title>
+  <title>imgfetch — Direct Android Partition Extractor</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="page-shell">
-    <header class="topbar">
-      <div class="brand-lockup">
-        <span class="brand-title">imgfetch</span>
-        <span class="brand-author">by kidd0ias</span>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar glass-surface">
+      <div class="brand-group">
+        <span class="brand-name">imgfetch</span>
+        <span class="brand-tag">HTTP Range Extractor</span>
       </div>
-      <span class="status-pill">UI Preview</span>
+
+      <div class="topbar-actions">
+        <button type="button" id="capacity-preview-btn" class="icon-pill" title="Preview capacity status">
+          <span class="dot-live"></span>
+          <span>60m TTL</span>
+        </button>
+        <button type="button" id="theme-toggle" class="icon-pill" aria-label="Toggle color theme">
+          <svg id="icon-sun" class="theme-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
     </header>
 
-    <main class="main-container">
-      <section class="hero">
-        <p class="eyebrow">A tool that fetches .img files for you</p>
-        <h1>Extract Only the Partition You Need</h1>
-        <p class="subtitle">
-          Provide a direct recovery or OTA firmware ZIP link to inspect available partitions and download specific images such as boot, init_boot, vendor_boot, or dtbo without downloading the entire ROM package.
+    <main class="content-grid">
+      <section class="hero-block">
+        <h1>Fetch exact <code>.img</code> partitions without downloading the full ROM.</h1>
+        <p class="hero-sub">
+          Inspect recovery or OTA firmware archives directly via HTTP Range requests and extract only the images you need.
         </p>
       </section>
 
-      <section class="card" aria-label="Firmware link input">
+      <section class="glass-panel url-panel" aria-label="Firmware link input">
         <form id="firmware-form" class="url-form">
-          <label for="firmware-url" class="input-label">Recovery / OTA Firmware .zip URL</label>
-          <div class="input-row">
+          <div class="input-wrapper">
             <input
               id="firmware-url"
               name="firmwareUrl"
               type="url"
-              placeholder="https://example.com/firmware-ota.zip"
+              placeholder="Paste direct recovery or OTA firmware .zip URL..."
+              autocomplete="off"
               required
             />
-            <button type="submit" class="btn-primary">Inspect Archive</button>
+            <button type="submit" id="inspect-btn" class="btn-solid">
+              Inspect
+            </button>
           </div>
         </form>
 
-        <div id="feedback-banner" class="feedback hidden" role="status" aria-live="polite"></div>
-
-        <div class="step-strip" aria-label="Extraction workflow">
-          <div class="step-item active">
-            <span class="step-num">01</span>
-            <span class="step-text">Enter ZIP URL</span>
+        <div id="rom-card" class="rom-banner hidden">
+          <div class="rom-logo-wrap">
+            <img id="rom-logo" class="rom-logo hidden" alt="OEM logo" />
+            <div id="rom-fallback-icon" class="rom-fallback">?</div>
           </div>
-          <div class="step-item">
-            <span class="step-num">02</span>
-            <span class="step-text">Range Inspection</span>
+          <div class="rom-details">
+            <div class="rom-title-row">
+              <span id="rom-company" class="rom-company">Unknown Vendor</span>
+              <span id="rom-badge" class="rom-badge">Unknown ROM</span>
+            </div>
+            <p id="rom-archive-name" class="rom-filename">firmware.zip</p>
           </div>
-          <div class="step-item">
-            <span class="step-num">03</span>
-            <span class="step-text">Select .img</span>
-          </div>
-          <div class="step-item">
-            <span class="step-num">04</span>
-            <span class="step-text">Download (2h TTL)</span>
-          </div>
+          <div class="rom-size-pill" id="rom-size">0 GB</div>
         </div>
       </section>
 
-      <section class="preview-grid">
-        <div class="card preview-panel">
-          <div class="panel-header">
-            <h2>Available Partitions</h2>
-            <span class="panel-meta">Awaiting URL</span>
+      <section id="download-ready-card" class="glass-panel download-card hidden" aria-live="polite">
+        <div class="download-meta">
+          <span class="download-badge">Ready</span>
+          <div>
+            <h3 id="download-title">boot.img</h3>
+            <p id="download-sub">Auto-deletes in <strong id="ttl-countdown">60:00</strong></p>
           </div>
-          <p class="panel-copy">
-            Once remote range inspection is connected, partitions detected inside payload.bin will appear here for selection.
-          </p>
-          <div class="chip-list">
-            <span class="chip disabled">boot.img</span>
-            <span class="chip disabled">init_boot.img</span>
-            <span class="chip disabled">vendor_boot.img</span>
-            <span class="chip disabled">dtbo.img</span>
-            <span class="chip disabled">vbmeta.img</span>
+        </div>
+        <a id="download-link" href="#" class="btn-solid">Download</a>
+      </section>
+
+      <section class="glass-panel partitions-panel">
+        <div class="toolbar">
+          <div class="toolbar-title">
+            <h2>Partitions</h2>
+            <span id="partition-count" class="muted-count">Awaiting archive</span>
+          </div>
+
+          <div class="toolbar-controls">
+            <button type="button" id="select-mode-btn" class="tool-chip" aria-pressed="false">
+              Select Mode
+            </button>
+            <button type="button" id="select-common-btn" class="tool-chip" disabled>
+              Select Common
+            </button>
+            <button type="button" id="select-all-btn" class="tool-chip" disabled>
+              Select All
+            </button>
           </div>
         </div>
 
-        <div class="card preview-panel">
-          <div class="panel-header">
-            <h2>Session &amp; Retention</h2>
-            <span class="panel-meta">2-Hour TTL</span>
+        <div id="search-row" class="search-row hidden">
+          <input
+            id="partition-search"
+            type="search"
+            placeholder="Filter partitions (e.g. boot, init_boot, dtbo, vendor_boot)..."
+          />
+        </div>
+
+        <div id="partition-grid" class="partition-grid">
+          <div class="empty-state">
+            Paste a firmware URL above to scan <code>payload.bin</code> or direct partition images.
           </div>
-          <p class="panel-copy">
-            Extracted partition images are automatically deleted after 2 hours. When server capacity is reached, a notice will prompt you to try again in 1–2 hours.
-          </p>
-          <div class="actions-row">
-            <button type="button" id="demo-full-btn" class="btn-secondary">
-              Preview Capacity Notice
-            </button>
+        </div>
+
+        <div id="batch-bar" class="batch-bar hidden">
+          <span id="selected-counter">0 selected</span>
+          <div class="batch-actions">
+            <button type="button" id="clear-selection-btn" class="tool-chip">Clear</button>
+            <button type="button" id="extract-selected-btn" class="btn-solid">Extract Selected</button>
           </div>
         </div>
       </section>
     </main>
 
-    <div id="capacity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="modal-card">
-        <h3 id="modal-title">Server at Full Capacity</h3>
-        <p>
-          imgfetch is currently at maximum usage and cannot process new extraction requests right now. Please try again in 1–2 hours.
-        </p>
-        <button type="button" id="close-modal-btn" class="btn-primary">Understood</button>
+    <footer class="footer">
+      <div class="credits-row">
+        <span>Built by</span>
+        <a href="https://github.com/kidd0ias" target="_blank" rel="noopener noreferrer" class="credit-link">
+          <svg class="gh-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.03 11.03 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"></path>
+          </svg>
+          <span>kidd0ias</span>
+        </a>
+        <span class="sep">•</span>
+        <a href="https://github.com/kidd0ias/imgfetch" target="_blank" rel="noopener noreferrer" class="credit-link">
+          Repository
+        </a>
       </div>
+      <p class="ai-credit">Also thanks for the help of AI.</p>
+    </footer>
+  </div>
+
+  <div id="capacity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card glass-panel">
+      <div class="modal-icon">!</div>
+      <h3 id="modal-title">Server Usage Is Full</h3>
+      <p>
+        imgfetch has reached its active extraction capacity right now. Please wait 1 to 2 hours and try again.
+      </p>
+      <button type="button" id="close-modal-btn" class="btn-solid full-width">Understood</button>
     </div>
   </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
