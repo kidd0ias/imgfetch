@@ -16,7 +16,7 @@ from backend.remote_zip import RemoteRangeError, RemoteZipReader
 app = FastAPI(title="imgfetch")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PUBLIC_DIR = BASE_DIR / "public"
+DOCS_DIR = BASE_DIR / "docs"
 
 
 class InspectRequest(BaseModel):
@@ -172,5 +172,4 @@ async def download_partition(job_id: str, filename: str):
     )
 
 
-app.mount("/", StaticFiles(directory=str(PUBLIC_DIR), html=True), name="static")
-                      
+app.mount("/", StaticFiles(directory=str(DOCS_DIR), html=True), name="static")
