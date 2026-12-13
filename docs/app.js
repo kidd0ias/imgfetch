@@ -1,15 +1,79 @@
+const htmlEl = document.documentElement;
+const themeToggle = document.getElementById("theme-toggle");
+const themeLabel = document.getElementById("theme-label");
+const iconSun = document.getElementById("icon-sun");
+const iconMoon = document.getElementById("icon-moon");
+
 const form = document.getElementById("firmware-form");
 const urlInput = document.getElementById("firmware-url");
-const feedback = document.getElementById("feedback-banner");
-const demoFullBtn = document.getElementById("demo-full-btn");
+const inspectBtn = document.getElementById("inspect-btn");
+
+const romCard = document.getElementById("rom-card");
+const romLogo = document.getElementById("rom-logo");
+const romFallbackIcon = document.getElementById("rom-fallback-icon");
+const romCompany = document.getElementById("rom-company");
+const romBadge = document.getElementById("rom-badge");
+const romArchiveName = document.getElementById("rom-archive-name");
+const romSize = document.getElementById("rom-size");
+
+const downloadReadyCard = document.getElementById("download-ready-card");
+const downloadTitle = document.getElementById("download-title");
+const downloadLink = document.getElementById("download-link");
+const ttlCountdown = document.getElementById("ttl-countdown");
+
+const partitionCount = document.getElementById("partition-count");
+const partitionGrid = document.getElementById("partition-grid");
+const searchRow = document.getElementById("search-row");
+const partitionSearch = document.getElementById("partition-search");
+
+const selectModeBtn = document.getElementById("select-mode-btn");
+const selectCommonBtn = document.getElementById("select-common-btn");
+const selectAllBtn = document.getElementById("select-all-btn");
+const batchBar = document.getElementById("batch-bar");
+const selectedCounter = document.getElementById("selected-counter");
+const clearSelectionBtn = document.getElementById("clear-selection-btn");
+const extractSelectedBtn = document.getElementById("extract-selected-btn");
+
+const capacityPreviewBtn = document.getElementById("capacity-preview-btn");
 const capacityModal = document.getElementById("capacity-modal");
 const closeModalBtn = document.getElementById("close-modal-btn");
-const chipList = document.querySelector(".chip-list");
-const panelMeta = document.querySelector(".panel-meta");
-const panelCopy = document.querySelector(".panel-copy");
-const stepItems = document.querySelectorAll(".step-item");
+const toastContainer = document.getElementById("toast-container");
 
-let currentFirmwareUrl = "";
+let currentUrl = "";
+let allPartitions = [];
+let selectMode = false;
+let selectedSet = new Set();
+let ttlInterval = null;
+
+function applyTheme(theme) {
+  htmlEl.setAttribute("data-theme", theme);
+  localStorage.setItem("imgfetch-theme", theme);
+  const isLight = theme === "light";
+  themeLabel.textContent = isLight ? "Light" : "Dark";
+  iconSun.classList.toggle("hidden", !isLight);
+  iconMoon.classList.toggle("hidden", isLight);
+}
+
+const savedTheme = localStorage.getItem("imgfetch-theme") || "dark";
+applyTheme(savedTheme);
+
+themeToggle.addEventListener("click", () => {
+  const next = htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next);
+  showToast(`Switched to ${next} mode`);
+});
+
+function showToast(message) {
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.textContent = message;
+  toastContainer.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transition = "opacity 0.2s ease";
+    setTimeout(() => toast.remove(), 220);
+  }, 3200);
+}
 
 function formatBytes(bytes) {
   if (!bytes || bytes <= 0) return "0 B";
@@ -23,36 +87,138 @@ function formatBytes(bytes) {
   return `${val.toFixed(1)} ${units[idx]}`;
 }
 
-function setActiveStep(stepIndex) {
-  stepItems.forEach((item, idx) => {
-    item.classList.toggle("active", idx <= stepIndex);
-  });
-}
-
-function showFeedback(message) {
-  feedback.textContent = message;
-  feedback.classList.remove("hidden");
+function startTtlTimer(seconds) {
+  if (ttlInterval) clearInterval(ttlInterval);
+  let remaining = seconds;
+  const renderTick = () => {
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    ttlCountdown.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    if (remaining <= 0) {
+      clearInterval(ttlInterval);
+      downloadReadyCard.classList.add("hidden");
+      showToast("Extracted file expired after 60 minutes.");
+    }
+    remaining -= 1;
+  };
+  renderTick();
+  ttlInterval = setInterval(renderTick, 1000);
 }
 
 function toggleCapacityModal(show) {
   capacityModal.classList.toggle("hidden", !show);
 }
 
-async function handlePartitionClick(partitionName, chipBtn) {
-  if (!currentFirmwareUrl) return;
-  chipBtn.disabled = true;
-  const originalLabel = chipBtn.textContent;
-  chipBtn.textContent = `Extracting ${partitionName}.img...`;
-  setActiveStep(2);
-  showFeedback(`Fetching ${partitionName}.img via HTTP Range requests...`);
+function renderRomInfo(rom, archiveSize) {
+  romCard.classList.remove("hidden");
+  romCompany.textContent = rom.company;
+  romBadge.textContent = rom.rom;
+  romArchiveName.textContent = rom.archive_name;
+  romSize.textContent = formatBytes(archiveSize);
+
+  if (rom.known && rom.logo_url) {
+    romLogo.src = rom.logo_url;
+    romLogo.classList.remove("hidden");
+    romFallbackIcon.classList.add("hidden");
+    romLogo.onerror = () => {
+      romLogo.classList.add("hidden");
+      romFallbackIcon.textContent = rom.company.slice(0, 1).toUpperCase();
+      romFallbackIcon.classList.remove("hidden");
+    };
+  } else {
+    romLogo.classList.add("hidden");
+    romFallbackIcon.textContent = "?";
+    romFallbackIcon.classList.remove("hidden");
+  }
+}
+
+function updateSelectionUi() {
+  selectModeBtn.classList.toggle("active", selectMode);
+  selectModeBtn.setAttribute("aria-pressed", String(selectMode));
+  selectedCounter.textContent = `${selectedSet.size} selected`;
+  batchBar.classList.toggle("hidden", !selectMode || selectedSet.size === 0);
+}
+
+function renderPartitions() {
+  const query = partitionSearch.value.trim().toLowerCase();
+  const filtered = allPartitions.filter((p) =>
+    p.filename.toLowerCase().includes(query)
+  );
+
+  partitionGrid.innerHTML = "";
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No partitions match your filter.";
+    partitionGrid.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((part) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "part-card";
+    if (selectMode && selectedSet.has(part.name)) {
+      card.classList.add("selected");
+    }
+
+    const top = document.createElement("div");
+    top.className = "part-top";
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "part-name";
+    nameSpan.textContent = part.filename;
+    top.appendChild(nameSpan);
+
+    if (part.common) {
+      const dot = document.createElement("span");
+      dot.className = "common-dot";
+      dot.title = "Commonly extracted partition";
+      top.appendChild(dot);
+    }
+
+    const sizeSpan = document.createElement("span");
+    sizeSpan.className = "part-size";
+    sizeSpan.textContent = formatBytes(part.size_bytes);
+
+    card.appendChild(top);
+    card.appendChild(sizeSpan);
+
+    card.addEventListener("click", () => {
+      if (selectMode) {
+        if (selectedSet.has(part.name)) {
+          selectedSet.delete(part.name);
+        } else {
+          selectedSet.add(part.name);
+        }
+        renderPartitions();
+        updateSelectionUi();
+      } else {
+        extractPartitions([part.name]);
+      }
+    });
+
+    partitionGrid.appendChild(card);
+  });
+}
+
+async function extractPartitions(partitionNames) {
+  if (!currentUrl || partitionNames.length === 0) return;
+
+  extractSelectedBtn.disabled = true;
+  const label =
+    partitionNames.length === 1
+      ? `${partitionNames[0]}.img`
+      : `${partitionNames.length} partitions`;
+  showToast(`Extracting ${label}...`);
 
   try {
     const response = await fetch("/api/extract", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        url: currentFirmwareUrl,
-        partition: partitionName,
+        url: currentUrl,
+        partitions: partitionNames,
       }),
     });
 
@@ -62,41 +228,20 @@ async function handlePartitionClick(partitionName, chipBtn) {
       return;
     }
     if (!response.ok) {
-      showFeedback(data.detail || "Extraction failed.");
+      showToast(data.detail || "Extraction failed.");
       return;
     }
 
-    setActiveStep(3);
-    feedback.innerHTML = "";
-    const text = document.createElement("span");
-    text.textContent = `${data.filename} (${formatBytes(data.size_bytes)}) ready — auto-deletes in 2 hours: `;
-    const link = document.createElement("a");
-    link.href = data.download_url;
-    link.textContent = `Download ${data.filename}`;
-    link.style.color = "#ffffff";
-    link.style.fontWeight = "700";
-    link.style.textDecoration = "underline";
-    feedback.appendChild(text);
-    feedback.appendChild(link);
+    downloadTitle.textContent = `${data.filename} (${formatBytes(data.size_bytes)})`;
+    downloadLink.href = data.download_url;
+    downloadReadyCard.classList.remove("hidden");
+    startTtlTimer(data.ttl_seconds || 3600);
+    showToast(`${data.filename} is ready to download.`);
   } catch {
-    showFeedback("Network error while extracting partition.");
+    showToast("Network error while extracting partitions.");
   } finally {
-    chipBtn.disabled = false;
-    chipBtn.textContent = originalLabel;
+    extractSelectedBtn.disabled = false;
   }
-}
-
-function renderPartitions(partitions) {
-  chipList.innerHTML = "";
-  partitions.forEach((part) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "chip";
-    btn.style.cursor = "pointer";
-    btn.textContent = `${part.filename} (${formatBytes(part.size_bytes)})`;
-    btn.addEventListener("click", () => handlePartitionClick(part.name, btn));
-    chipList.appendChild(btn);
-  });
 }
 
 form.addEventListener("submit", async (event) => {
@@ -106,16 +251,17 @@ form.addEventListener("submit", async (event) => {
   try {
     const parsed = new URL(rawUrl);
     if (!["http:", "https:"].includes(parsed.protocol)) {
-      showFeedback("Please enter a valid HTTP or HTTPS firmware URL.");
+      showToast("Enter a valid HTTP or HTTPS URL.");
       return;
     }
   } catch {
-    showFeedback("Please enter a valid URL.");
+    showToast("That URL is not valid.");
     return;
   }
 
-  setActiveStep(1);
-  showFeedback("Inspecting remote firmware archive via HTTP Range...");
+  inspectBtn.disabled = true;
+  inspectBtn.textContent = "Scanning...";
+  showToast("Inspecting archive via HTTP Range...");
 
   try {
     const response = await fetch("/api/inspect", {
@@ -130,33 +276,77 @@ form.addEventListener("submit", async (event) => {
       return;
     }
     if (!response.ok) {
-      showFeedback(data.detail || "Could not inspect firmware archive.");
+      showToast(data.detail || "Could not inspect firmware archive.");
       return;
     }
 
-    currentFirmwareUrl = rawUrl;
-    setActiveStep(2);
-    panelMeta.textContent = `${data.partitions.length} partitions`;
-    panelCopy.textContent = "Select a partition below to extract and download its .img file:";
-    renderPartitions(data.partitions);
-    showFeedback(
-      `Archive scanned (${formatBytes(data.archive_size)}). Pick any partition to fetch.`
-    );
+    currentUrl = rawUrl;
+    allPartitions = data.partitions || [];
+    selectedSet.clear();
+    selectMode = false;
+
+    renderRomInfo(data.rom, data.archive_size);
+    partitionCount.textContent = `${allPartitions.length} found`;
+    searchRow.classList.remove("hidden");
+    selectCommonBtn.disabled = false;
+    selectAllBtn.disabled = false;
+
+    renderPartitions();
+    updateSelectionUi();
+    showToast(`Detected ${data.rom.rom} (${allPartitions.length} partitions)`);
   } catch {
-    showFeedback("Failed to connect to the imgfetch server.");
+    showToast("Could not reach imgfetch server.");
+  } finally {
+    inspectBtn.disabled = false;
+    inspectBtn.textContent = "Inspect";
   }
 });
 
-demoFullBtn.addEventListener("click", () => {
-  toggleCapacityModal(true);
+partitionSearch.addEventListener("input", renderPartitions);
+
+selectModeBtn.addEventListener("click", () => {
+  if (allPartitions.length === 0) {
+    showToast("Inspect a firmware link first.");
+    return;
+  }
+  selectMode = !selectMode;
+  if (!selectMode) selectedSet.clear();
+  renderPartitions();
+  updateSelectionUi();
+  showToast(selectMode ? "Select Mode enabled" : "Select Mode off");
 });
 
-closeModalBtn.addEventListener("click", () => {
-  toggleCapacityModal(false);
+selectCommonBtn.addEventListener("click", () => {
+  selectMode = true;
+  selectedSet.clear();
+  allPartitions.forEach((p) => {
+    if (p.common) selectedSet.add(p.name);
+  });
+  renderPartitions();
+  updateSelectionUi();
+  showToast(`Selected ${selectedSet.size} common partitions`);
 });
 
+selectAllBtn.addEventListener("click", () => {
+  selectMode = true;
+  selectedSet = new Set(allPartitions.map((p) => p.name));
+  renderPartitions();
+  updateSelectionUi();
+  showToast(`Selected all ${selectedSet.size} partitions`);
+});
+
+clearSelectionBtn.addEventListener("click", () => {
+  selectedSet.clear();
+  renderPartitions();
+  updateSelectionUi();
+});
+
+extractSelectedBtn.addEventListener("click", () => {
+  extractPartitions(Array.from(selectedSet));
+});
+
+capacityPreviewBtn.addEventListener("click", () => toggleCapacityModal(true));
+closeModalBtn.addEventListener("click", () => toggleCapacityModal(false));
 capacityModal.addEventListener("click", (event) => {
-  if (event.target === capacityModal) {
-    toggleCapacityModal(false);
-  }
+  if (event.target === capacityModal) toggleCapacityModal(false);
 });
