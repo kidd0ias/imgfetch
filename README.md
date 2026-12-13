@@ -2,34 +2,33 @@
 
 # imgfetch
 
-Extract specific `.img` partitions (`boot.img`, `init_boot.img`, `vendor_boot.img`, `dtbo.img`, `vbmeta.img`, and more) from Android recovery or OTA `.zip` firmware URLs via HTTP Range requests without downloading the entire ROM.
+Extract specific `.img` partitions (`boot.img`, `init_boot.img`, `vendor_boot.img`, `dtbo.img`, `vbmeta.img`, and more) directly from Android recovery or full OTA `.zip` URLs using **HTTP Range requests** — no multi-gigabyte download required.
 
-## Features
+## Highlights
 
-- **HTTP Range Archive Inspection:** Reads ZIP headers and `payload.bin` metadata remotely instead of downloading multi-gigabyte packages.
-- **ROM & Dev Recognition:** Detects OEM/custom ROMs (Google Pixel, Xiaomi / HyperOS, OnePlus, Nothing, Samsung, LineageOS, crDroid, Evolution X, or Unknown ROM) alongside developer clues like device codename, build ID, archive format, and entry count.
-- **Selection Tools:** Click a single partition for instant extraction, or toggle **Select Mode**, **Select Common**, **Select All**, and **Deselect All** to bundle multiple `.img` files into a ZIP.
-- **60-Minute TTL & Capacity Guard:** Extracted files automatically expire after 60 minutes, and a capacity notice appears when active usage is full.
-- **Local History, Toasts & Dark/Light Theme:** Saves recent inspected links in your browser, shows toast notifications, and supports Dark and Light modes on both desktop and mobile.
+- **Remote HTTP Range Inspection:** Scans ZIP headers and `payload.bin` metadata over range requests so you only pull what you need.
+- **ROM & Developer Clues:** Identifies OEM and custom ROMs (Google Pixel, Xiaomi / HyperOS, OnePlus, Nothing, Samsung, LineageOS, crDroid, Evolution X, or **Unknown ROM**) along with codename, build ID, archive format, and entry count.
+- **Fast Single & Batch Extraction:** Grab a single `.img` immediately or switch on **Select Mode** with **Select Common**, **Select All**, and **Deselect All** to bundle multiple partitions into a `.zip`.
+- **60-Minute TTL & Capacity Guard:** Extracted files auto-expire after 60 minutes, and a capacity modal/notice appears when active server usage hits its limit.
+- **Quality-of-Life UX:** Keeps recent firmware URLs in local browser history, surfaces toast notifications, and supports Dark and Light themes across desktop and mobile.
 
-## Fork & Host Your Own Site (Render)
+## Self-Host on Render
 
-Want to fork `imgfetch`, customize ROM detection, or run your own instance? You can set it up directly from your browser:
+Want your own instance or custom ROM rules? You can deploy **imgfetch** in minutes:
 
-1. **Fork the repository** on GitHub (`Fork` on `kidd0ias/imgfetch`) so you have your own copy.
-2. **Make your edits** on your fork's `main` branch (`backend/`, `docs/`, `requirements.txt`, or `README.md`).
+1. **Fork the repo** on GitHub (`kidd0ias/imgfetch`) to your account.
+2. **Edit on `main`** (`backend/`, `docs/`, `requirements.txt`, or `README.md`) if you want any tweaks.
 3. **Create a Web Service on Render:**
-   - Sign in to [Render](https://render.com) with GitHub and choose **New + → Web Service**.
-   - Connect your forked `imgfetch` repository on branch `main`.
-   - Set **Language** to `Python`.
-   - Leave **Root Directory** blank.
+   - Sign in to [Render](https://render.com) with GitHub and select **New + → Web Service**.
+   - Connect your forked `imgfetch` repository (`main` branch).
+   - Set **Language** to `Python` and leave **Root Directory** blank.
    - Set **Build Command** to `pip install -r requirements.txt`.
    - Set **Start Command** to `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
-   - Choose the **Free** (`$0 / month`) instance plan and click **Deploy web service**.
-4. **Open your live URL** once the build finishes and test with a direct recovery or full OTA `.zip` URL.
+   - Pick the **Free** (`$0 / month`) plan and click **Deploy web service**.
+4. **Test your deployment** once live by pasting a direct recovery or full OTA `.zip` URL.
 
 ## Credits & License
 
 - Built by [kidd0ias](https://github.com/kidd0ias).
 - Also thanks for the help of AI.
-- Licensed under the [MIT License](LICENSE) — feel free to fork, modify, and improve `imgfetch`.
+- Released under the [MIT License](LICENSE).
