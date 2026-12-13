@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from urllib.parse import urlparse
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -103,10 +104,55 @@ ROM_SIGNATURES = [
 ]
 
 
+def _extract_dev_clues(url_str: str, filename: str, entries: dict) -> dict:
+    combined = f"{filename} {url_str}"
+    codename = None
+    build_id = None
+    package_type = "OTA / Recovery ZIP"
+
+    pixel_match = re.search(r"\b([a-z0-9_]+)-ota-([a-z0-9.]+)-", filename.lower())
+    if pixel_match:
+        codename = pixel_match.group(1)
+        build_id = pixel_match.group(2).upper()
+        package_type = "Android A/B Full OTA"
+
+    if not codename:
+        codename_match = re.search(
+            r"\b(cubs|cheetah|panther|husky|shiba|tokay|caiman|komodo|tetris|pong|pacman|spacewar|asteroids)\b",
+            combined.lower(),
+        )
+        if codename_match:
+            codename = codename_match.group(1)
+
+    if not build_id:
+        build_match = re.search(r"\b([A-Z0-9]{2,6}\.[0-9]{6}\.[0-9]{3}(?:\.[A-Z0-9]+)?)\b", filename)
+        if build_match:
+            build_id = build_match.group(1)
+
+    if "payload.bin" in entries:
+        package_type = "Payload OTA (payload.bin)"
+    elif any(k.lower().endswith(".img") for k in entries):
+        package_type = "Direct .img Archive"
+
+    entry_names = list(entries.keys())
+    has_vbmeta = any("vbmeta" in k.lower() for k in entry_names)
+    has_boot = any("boot" in k.lower() for k in entry_names)
+
+    return {
+        "codename": codename or "Not detected",
+        "build_id": build_id or "Not detected",
+        "package_type": package_type,
+        "archive_entries": len(entry_names),
+        "has_boot": has_boot,
+        "has_vbmeta": has_vbmeta,
+    }
+
+
 def detect_rom_metadata(url_str: str, entries: dict) -> dict:
     parsed = urlparse(url_str)
     filename = Path(parsed.path).name or "firmware.zip"
     haystack = f"{parsed.netloc} {parsed.path} {' '.join(list(entries.keys())[:25])}".lower()
+    dev_clues = _extract_dev_clues(url_str, filename, entries)
 
     for sig in ROM_SIGNATURES:
         if any(kw in haystack for kw in sig["keywords"]):
@@ -117,6 +163,7 @@ def detect_rom_metadata(url_str: str, entries: dict) -> dict:
                 "rom": sig["rom"],
                 "archive_name": filename,
                 "logo_url": f"https://www.google.com/s2/favicons?domain={sig['domain']}&sz=128",
+                "dev": dev_clues,
             }
 
     return {
@@ -126,6 +173,7 @@ def detect_rom_metadata(url_str: str, entries: dict) -> dict:
         "rom": "Unknown ROM",
         "archive_name": filename,
         "logo_url": "",
+        "dev": dev_clues,
     }
 
 
