@@ -57,17 +57,42 @@ let selectMode = false;
 let selectedSet = new Set();
 let ttlInterval = null;
 
-function showToast(message) {
+let activeJobId = null;
+let activePollTimer = null;
+let activeExtractController = null;
+let lastRequestedPartitions = [];
+let lastJobSnapshot = null;
+
+function dismissToast(toast) {
+  if (!toast || toast.dataset.closing === "1") return;
+  toast.dataset.closing = "1";
+  toast.style.opacity = "0";
+  toast.style.transform = "translateY(6px)";
+  toast.style.transition = "opacity 0.18s ease, transform 0.18s ease";
+  setTimeout(() => toast.remove(), 190);
+}
+
+function showToast(message, type = "info", duration = 3400) {
   if (!toastContainer) return;
   const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.textContent = message;
+  toast.className = `toast${type === "error" ? " toast-error" : type === "warn" ? " toast-warn" : ""}`;
+
+  const text = document.createElement("span");
+  text.textContent = message;
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "toast-close";
+  closeBtn.setAttribute("aria-label", "Dismiss notification");
+  closeBtn.textContent = "×";
+  closeBtn.addEventListener("click", () => dismissToast(toast));
+
+  toast.append(text, closeBtn);
   toastContainer.appendChild(toast);
-  setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transition = "opacity 0.2s ease";
-    setTimeout(() => toast.remove(), 220);
-  }, 3200);
+
+  if (duration > 0) {
+    setTimeout(() => dismissToast(toast), duration);
+  }
 }
 
 function applyTheme(theme) {
@@ -194,7 +219,7 @@ function startTtlTimer(seconds) {
     if (remaining <= 0) {
       clearInterval(ttlInterval);
       if (downloadReadyCard) downloadReadyCard.classList.add("hidden");
-      showToast("Extracted file expired after 60 minutes.");
+      showToast("Extracted file expired after 60 minutes.", "warn");
     }
     remaining -= 1;
   };
@@ -310,58 +335,97 @@ function renderPartitions() {
 
     partitionGrid.appendChild(card);
   });
-}
-
-let activeJobId = null;
-let activePollTimer = null;
+                   }
 
 function renderJobProgress(job) {
+  lastJobSnapshot = job;
   const panel = document.getElementById("job-progress-card");
   if (!panel) return;
   panel.classList.remove("hidden");
   panel.replaceChildren();
+
   const heading = document.createElement("div");
   heading.className = "job-heading";
-  heading.textContent = job.status === "completed" ? "Extraction complete" :
-    job.status === "failed" ? "Extraction failed" : job.status === "cancelled" ? "Extraction cancelled" : "Extracting firmware partitions";
+  heading.textContent =
+    job.status === "completed" ? "Extraction complete" :
+    job.status === "failed" ? "Extraction failed" :
+    job.status === "cancelled" ? "Extraction cancelled" :
+    "Extracting firmware partitions";
+
   const detail = document.createElement("p");
   detail.className = "job-detail";
-  detail.textContent = job.current_partition ? `${job.message} · ${job.current_partition}.img` : (job.message || job.status);
+  detail.textContent = job.current_partition
+    ? `${job.message || "Extracting"} · ${job.current_partition}.img`
+    : (job.message || job.status);
+
   const track = document.createElement("div");
   track.className = "job-progress-track";
   const fill = document.createElement("div");
   fill.className = "job-progress-fill";
   fill.style.width = `${Math.max(0, Math.min(100, job.progress || 0))}%`;
   track.appendChild(fill);
+
   const percent = document.createElement("div");
   percent.className = "job-percent";
-  percent.textContent = `${job.progress || 0}%`;
+  percent.textContent = `${Math.round(job.progress || 0)}%`;
+
   panel.append(heading, detail, track, percent);
+
   if (["queued", "running"].includes(job.status)) {
+    const actions = document.createElement("div");
+    actions.className = "job-actions";
+
     const cancel = document.createElement("button");
-    cancel.type = "button"; cancel.className = "btn btn-secondary job-action"; cancel.textContent = "Cancel extraction";
+    cancel.type = "button";
+    cancel.className = "btn-danger job-action";
+    cancel.textContent = "Cancel extraction";
     cancel.addEventListener("click", cancelActiveJob);
-    panel.appendChild(cancel);
+
+    actions.appendChild(cancel);
+    panel.appendChild(actions);
   } else if (job.status === "failed" || job.status === "cancelled") {
-    const error = document.createElement("p"); error.className = "job-error"; error.textContent = job.error || "The job did not finish."; panel.appendChild(error);
-    const retry = document.createElement("button"); retry.type = "button"; retry.className = "btn btn-secondary job-action"; retry.textContent = "Retry extraction";
-    retry.addEventListener("click", () => extractPartitions(window.lastRequestedPartitions || [])); panel.appendChild(retry);
+    const error = document.createElement("p");
+    error.className = "job-error";
+    error.textContent = job.error || (job.status === "cancelled" ? "Extraction was cancelled." : "The job did not finish.");
+    panel.appendChild(error);
+
+    const actions = document.createElement("div");
+    actions.className = "job-actions";
+
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn-ghost job-action";
+    retry.textContent = "Retry extraction";
+    retry.addEventListener("click", () => {
+      const targets = lastRequestedPartitions.length > 0 ? lastRequestedPartitions : Array.from(selectedSet);
+      extractPartitions(targets, { isRetry: true });
+    });
+
+    actions.appendChild(retry);
+    panel.appendChild(actions);
   } else if (job.status === "completed" && job.result) {
     const result = job.result;
     if (downloadTitle) downloadTitle.textContent = `${result.filename} (${formatBytes(result.size_bytes)})`;
     if (downloadLink) downloadLink.href = result.download_url;
     if (downloadReadyCard) downloadReadyCard.classList.remove("hidden");
     startTtlTimer(result.ttl_seconds || 3600);
+
     if (Array.isArray(result.images) && result.images.length) {
       const summary = document.createElement("div");
       summary.className = "job-image-summary";
       result.images.forEach((image) => {
-        const row = document.createElement("div"); row.className = "job-image-row";
-        const name = document.createElement("strong"); name.textContent = `${image.filename} · ${formatBytes(image.size_bytes)}`;
-        const hash = document.createElement("code"); hash.textContent = `SHA-256: ${image.sha256}`;
+        const row = document.createElement("div");
+        row.className = "job-image-row";
+        const name = document.createElement("strong");
+        name.textContent = `${image.filename} · ${formatBytes(image.size_bytes)}`;
+        const hash = document.createElement("code");
+        hash.textContent = `SHA-256: ${image.sha256}`;
         const verification = document.createElement("span");
-        verification.textContent = image.verification === "manifest_verified" ? "Manifest hash verified" : "SHA-256 calculated (no reference hash)";
-        row.append(name, hash, verification); summary.appendChild(row);
+        verification.textContent = image.verification === "manifest_verified"
+          ? "Manifest hash verified"
+          : "SHA-256 calculated (no reference hash)";
+        row.append(name, hash, verification);
+        summary.appendChild(row);
       });
       panel.appendChild(summary);
     }
@@ -369,52 +433,152 @@ function renderJobProgress(job) {
   }
 }
 
-async function pollExtractionJob(jobId) {
+async function pollExtractionJob(jobId, signal) {
+  if (!jobId || signal?.aborted) return;
   try {
-    const response = await fetch(`/api/jobs/${jobId}`);
+    const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { signal });
     const job = await response.json();
     if (!response.ok) throw new Error(job.detail || "Could not read job status.");
+    if (signal?.aborted) return;
+
     renderJobProgress(job);
+
     if (["queued", "running"].includes(job.status)) {
-      activePollTimer = setTimeout(() => pollExtractionJob(jobId), 700);
+      activePollTimer = setTimeout(() => pollExtractionJob(jobId, signal), 700);
     } else {
       activeJobId = null;
+      activeExtractController = null;
       if (extractSelectedBtn) extractSelectedBtn.disabled = false;
+      if (job.status === "failed") {
+        showToast(job.error || "Extraction failed.", "error");
+      } else if (job.status === "cancelled") {
+        showToast("Extraction cancelled.", "warn");
+      }
     }
   } catch (error) {
-    showToast(error.message || "Lost connection to extraction job.");
+    if (error && error.name === "AbortError") return;
+    const msg = error && error.message ? error.message : "Lost connection to extraction job.";
+    showToast(msg, "error");
+    renderJobProgress({
+      ...(lastJobSnapshot || {}),
+      status: "failed",
+      progress: lastJobSnapshot?.progress || 0,
+      message: "Connection interrupted",
+      error: msg,
+    });
     activeJobId = null;
+    activeExtractController = null;
     if (extractSelectedBtn) extractSelectedBtn.disabled = false;
   }
 }
 
 async function cancelActiveJob() {
-  if (!activeJobId) return;
-  try {
-    await fetch(`/api/jobs/${activeJobId}/cancel`, { method: "POST" });
-    showToast("Cancellation requested…");
-  } catch { showToast("Could not send cancellation request."); }
+  if (activePollTimer) {
+    clearTimeout(activePollTimer);
+    activePollTimer = null;
+  }
+  if (activeExtractController) {
+    activeExtractController.abort();
+    activeExtractController = null;
+  }
+
+  const jobIdToCancel = activeJobId;
+  activeJobId = null;
+  if (extractSelectedBtn) extractSelectedBtn.disabled = false;
+
+  if (jobIdToCancel) {
+    try {
+      await fetch(`/api/jobs/${encodeURIComponent(jobIdToCancel)}/cancel`, { method: "POST" });
+    } catch {}
+  }
+
+  renderJobProgress({
+    ...(lastJobSnapshot || {}),
+    status: "cancelled",
+    progress: lastJobSnapshot?.progress || 0,
+    message: "Cancelled by user",
+    error: "Extraction was cancelled before completion.",
+  });
+  showToast("Extraction cancelled.", "warn");
 }
 
-async function extractPartitions(partitionNames) {
-  if (!currentUrl || partitionNames.length === 0) return;
-  window.lastRequestedPartitions = [...partitionNames];
-  if (activePollTimer) clearTimeout(activePollTimer);
+async function extractPartitions(partitionNames, options = {}) {
+  if (!currentUrl || !Array.isArray(partitionNames) || partitionNames.length === 0) return;
+
+  lastRequestedPartitions = [...partitionNames];
+  if (activePollTimer) {
+    clearTimeout(activePollTimer);
+    activePollTimer = null;
+  }
+  if (activeExtractController) {
+    activeExtractController.abort();
+  }
+
+  const controller = new AbortController();
+  activeExtractController = controller;
   if (extractSelectedBtn) extractSelectedBtn.disabled = true;
+
   const label = partitionNames.length === 1 ? `${partitionNames[0]}.img` : `${partitionNames.length} partitions`;
-  showToast(`Starting extraction of ${label}…`);
+  lastJobSnapshot = {
+    status: "queued",
+    progress: 5,
+    message: options.isRetry ? `Retrying ${label}…` : `Starting extraction of ${label}…`,
+    current_partition: partitionNames[0],
+  };
+  renderJobProgress(lastJobSnapshot);
+  showToast(options.isRetry ? `Retrying extraction of ${label}…` : `Starting extraction of ${label}…`);
+
   try {
     const response = await fetch("/api/extract", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: currentUrl, partitions: partitionNames }),
+      signal: controller.signal,
     });
     const data = await response.json();
-    if (response.status === 503) { toggleCapacityModal(true); if (extractSelectedBtn) extractSelectedBtn.disabled = false; return; }
-    if (!response.ok) { showToast(data.detail || "Could not start extraction."); if (extractSelectedBtn) extractSelectedBtn.disabled = false; return; }
+
+    if (response.status === 503) {
+      toggleCapacityModal(true);
+      activeExtractController = null;
+      if (extractSelectedBtn) extractSelectedBtn.disabled = false;
+      return;
+    }
+    if (!response.ok) {
+      const errMsg = data.detail || "Could not start extraction.";
+      showToast(errMsg, "error");
+      renderJobProgress({
+        ...lastJobSnapshot,
+        status: "failed",
+        progress: 0,
+        message: "Failed to start extraction",
+        error: errMsg,
+      });
+      activeExtractController = null;
+      if (extractSelectedBtn) extractSelectedBtn.disabled = false;
+      return;
+    }
+
     activeJobId = data.job_id;
-    pollExtractionJob(activeJobId);
-  } catch {
-    showToast("Network error while starting extraction.");
+    lastJobSnapshot = {
+      ...lastJobSnapshot,
+      status: "running",
+      progress: 15,
+      message: `Job ${data.job_id || ""} queued`,
+    };
+    renderJobProgress(lastJobSnapshot);
+    pollExtractionJob(activeJobId, controller.signal);
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+    const errMsg = "Network error while starting extraction.";
+    showToast(errMsg, "error");
+    renderJobProgress({
+      ...lastJobSnapshot,
+      status: "failed",
+      progress: 0,
+      message: "Network error",
+      error: errMsg,
+    });
+    activeExtractController = null;
     if (extractSelectedBtn) extractSelectedBtn.disabled = false;
   }
 }
@@ -423,11 +587,11 @@ async function runInspect(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     if (!["http:", "https:"].includes(parsed.protocol)) {
-      showToast("Enter a valid HTTP or HTTPS URL.");
+      showToast("Enter a valid HTTP or HTTPS URL.", "error");
       return;
     }
   } catch {
-    showToast("That URL is not valid.");
+    showToast("That URL is not valid.", "error");
     return;
   }
 
@@ -450,7 +614,7 @@ async function runInspect(rawUrl) {
       return;
     }
     if (!response.ok) {
-      showToast(data.detail || "Could not inspect firmware archive.");
+      showToast(data.detail || "Could not inspect firmware archive.", "error");
       return;
     }
 
@@ -476,7 +640,7 @@ async function runInspect(rawUrl) {
     updateSelectionUi();
     showToast(`Detected ${(data.rom && data.rom.rom) || "ROM"} (${allPartitions.length} partitions)`);
   } catch {
-    showToast("Could not reach imgfetch server.");
+    showToast("Could not reach imgfetch server.", "error");
   } finally {
     if (inspectBtn) {
       inspectBtn.disabled = false;
@@ -508,7 +672,7 @@ if (partitionSearch) {
 if (selectModeBtn) {
   selectModeBtn.addEventListener("click", () => {
     if (allPartitions.length === 0) {
-      showToast("Inspect a firmware link first.");
+      showToast("Inspect a firmware link first.", "warn");
       return;
     }
     selectMode = !selectMode;
@@ -563,4 +727,4 @@ if (capacityModal) {
   capacityModal.addEventListener("click", (event) => {
     if (event.target === capacityModal) toggleCapacityModal(false);
   });
-}
+      }
