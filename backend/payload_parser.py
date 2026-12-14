@@ -7,6 +7,10 @@ import zstandard as zstd
 from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 
 PAYLOAD_MAGIC = b"CrAU"
+MAX_MANIFEST_BYTES = 16 * 1024 * 1024
+MAX_PARTITION_BYTES = 8 * 1024 * 1024 * 1024
+MAX_OPERATION_BYTES = 256 * 1024 * 1024
+MAX_OPERATIONS_PER_PARTITION = 200_000
 
 
 def _build_payload_classes():
@@ -131,6 +135,10 @@ async def read_payload_manifest(zip_reader, payload_offset: int):
     version, manifest_len, metadata_sig_len = struct.unpack(">QQI", header[4:24])
     if version != 2:
         raise PayloadError(f"Unsupported payload version: {version}")
+    if manifest_len <= 0 or manifest_len > MAX_MANIFEST_BYTES:
+        raise PayloadError("Payload manifest exceeds the 16 MiB safety limit.")
+    if payload_offset + 24 + manifest_len + metadata_sig_len > zip_reader.size:
+        raise PayloadError("Payload metadata points outside the firmware archive.")
 
     manifest_bytes = await zip_reader.read_range(payload_offset + 24, manifest_len)
     manifest = DeltaArchiveManifest()
@@ -148,6 +156,7 @@ async def extract_partition_image(
     data_base_offset: int,
     partition_name: str,
     output_path: Path,
+    progress_callback=None,
 ) -> Path:
     target = None
     for part in manifest.partitions:
@@ -159,14 +168,22 @@ async def extract_partition_image(
         raise PayloadError(f"Partition '{partition_name}' was not found in payload.bin.")
 
     total_size = target.new_partition_info.size
+    if total_size < 0 or total_size > MAX_PARTITION_BYTES:
+        raise PayloadError("Partition exceeds the 8 GiB per-image safety limit.")
+    if len(target.operations) > MAX_OPERATIONS_PER_PARTITION:
+        raise PayloadError("Partition contains too many payload operations.")
     dctx = zstd.ZstdDecompressor()
+    image_hash = hashlib.sha256()
 
     with open(output_path, "wb") as out_file:
         if total_size > 0:
             out_file.truncate(total_size)
 
-        for op in target.operations:
+        operation_total = max(1, len(target.operations))
+        for operation_index, op in enumerate(target.operations, start=1):
             if op.type in (6, 7):
+                if progress_callback:
+                    progress_callback(operation_index, operation_total)
                 continue
 
             if op.type not in (0, 1, 8, 14):
@@ -174,6 +191,13 @@ async def extract_partition_image(
                     "Incremental OTA patch operations are not supported. Please provide a Full OTA firmware ZIP."
                 )
 
+            if op.data_length < 0 or op.data_length > MAX_OPERATION_BYTES:
+                raise PayloadError("Payload operation exceeds the 256 MiB safety limit.")
+            if data_base_offset + op.data_offset + op.data_length > zip_reader.size:
+                raise PayloadError("Payload operation points outside the firmware archive.")
+            expected_extent_bytes = sum(ext.num_blocks * block_size for ext in op.dst_extents)
+            if expected_extent_bytes > MAX_OPERATION_BYTES:
+                raise PayloadError("Payload operation expands beyond the 256 MiB safety limit.")
             raw_chunk = await zip_reader.read_range(
                 data_base_offset + op.data_offset, op.data_length
             )
@@ -190,14 +214,33 @@ async def extract_partition_image(
             elif op.type == 8:
                 decompressed = lzma.decompress(raw_chunk)
             elif op.type == 14:
-                decompressed = dctx.decompress(raw_chunk)
+                decompressed = dctx.decompress(raw_chunk, max_output_size=MAX_OPERATION_BYTES)
+
+            if len(decompressed) > MAX_OPERATION_BYTES or len(decompressed) < expected_extent_bytes:
+                raise PayloadError("Decompressed payload operation has an invalid output size.")
 
             cursor = 0
             for ext in op.dst_extents:
                 write_len = ext.num_blocks * block_size
-                out_file.seek(ext.start_block * block_size)
+                byte_offset = ext.start_block * block_size
+                if byte_offset < 0 or byte_offset + write_len > total_size:
+                    raise PayloadError("Payload destination extent exceeds the partition image size.")
+                out_file.seek(byte_offset)
                 out_file.write(decompressed[cursor : cursor + write_len])
                 cursor += write_len
+            if progress_callback:
+                progress_callback(operation_index, operation_total)
+
+        out_file.flush()
+
+    expected_hash = target.new_partition_info.hash
+    if expected_hash:
+        with open(output_path, "rb") as image_file:
+            for chunk in iter(lambda: image_file.read(1024 * 1024), b""):
+                image_hash.update(chunk)
+        if image_hash.digest() != expected_hash:
+            output_path.unlink(missing_ok=True)
+            raise PayloadError("Extracted image SHA-256 does not match the partition manifest.")
 
     return output_path
   
