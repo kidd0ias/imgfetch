@@ -3,204 +3,128 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>imgfetch — Direct Android Partition Extractor</title>
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="imgfetch BETA — remotely inspect Android firmware ZIPs and extract selected partition images." />
+  <title>imgfetch — Android Firmware Inspector (BETA)</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="ambient-glow" aria-hidden="true"></div>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
 
   <div class="app-shell">
-    <header class="topbar glass-surface">
-      <div class="brand-group">
-        <span class="brand-name">imgfetch</span><span class="beta-tag">BETA</span>
-        <span class="range-pill">HTTP Range Extractor</span>
-      </div>
-
+    <header class="topbar">
+      <a class="brand-group" href="#top" aria-label="imgfetch home">
+        <span class="brand-mark" aria-hidden="true">i<span>f</span></span>
+        <span class="brand-name">imgfetch</span>
+        <span class="beta-tag">BETA</span>
+      </a>
       <div class="topbar-actions">
+        <span class="range-pill"><span class="status-dot"></span> HTTP RANGE ENGINE</span>
         <button type="button" id="theme-toggle" class="icon-pill" aria-label="Toggle color theme">
-          <svg id="icon-sun" class="theme-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
-          </svg>
-          <svg id="icon-moon" class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
+          <svg id="icon-sun" class="theme-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path></svg>
+          <svg id="icon-moon" class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
           <span id="theme-label">Dark</span>
         </button>
       </div>
     </header>
 
-    <main class="content-grid">
-      <section class="glass-panel url-panel" aria-label="Firmware link input">
-        <div class="inspect-header">
-          <button type="button" id="capacity-preview-btn" class="ttl-tag" title="Preview capacity status">
-            <span class="dot-live"></span>
-            <span>60m TTL</span>
-          </button>
+    <main id="top" class="content-grid">
+      <section class="hero-section">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> ANDROID FIRMWARE TOOLKIT</div>
+          <h1>Find the image.<br /><span>Fetch only what you need.</span></h1>
+          <p class="hero-description">Inspect recovery and OTA ZIPs remotely, explore available partitions, and extract selected <code>.img</code> files without downloading the entire archive first.</p>
+          <div class="hero-points">
+            <span><b>01</b> Remote inspection</span>
+            <span><b>02</b> Selective extraction</span>
+            <span><b>03</b> SHA-256 summaries</span>
+          </div>
         </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="visual-orbit orbit-a"></div><div class="visual-orbit orbit-b"></div>
+          <div class="visual-core"><span class="core-bracket">&lt;/&gt;</span><strong>IMG</strong><small>EXTRACT</small></div>
+          <span class="float-chip chip-zip">ZIP</span><span class="float-chip chip-bin">payload.bin</span><span class="float-chip chip-img">boot.img</span>
+        </div>
+      </section>
 
+      <section class="beta-notice" aria-label="Beta software warning">
+        <div class="notice-icon" aria-hidden="true">!</div>
+        <div class="notice-copy">
+          <div class="notice-heading"><strong>You're using a BETA build</strong><span class="notice-status">PRE-RELEASE SOFTWARE</span></div>
+          <p>imgfetch is actively being developed. This is <strong>not the final version</strong>, and undiscovered bugs, incomplete features, inaccurate metadata, or failed extractions may still occur. Verify important images before using them. Please report issues through the project repository.</p>
+        </div>
+      </section>
+
+      <section class="glass-panel url-panel" aria-label="Firmware link input">
+        <div class="section-heading inspect-heading">
+          <div><div class="section-kicker">START HERE</div><h2>Inspect firmware</h2><p>Paste a direct HTTP or HTTPS link to a recovery or OTA ZIP.</p></div>
+          <button type="button" id="capacity-preview-btn" class="ttl-tag" title="Temporary storage and job capacity information"><span class="status-dot"></span><span>60 MIN TTL</span></button>
+        </div>
         <form id="firmware-form" class="url-form">
+          <label class="sr-only" for="firmware-url">Firmware ZIP URL</label>
           <div class="input-wrapper">
-            <input
-              id="firmware-url"
-              name="firmwareUrl"
-              type="url"
-              placeholder="Paste direct recovery or OTA firmware .zip URL..."
-              autocomplete="off"
-              required
-            />
-            <button type="submit" id="inspect-btn" class="btn-solid">
-              Inspect
-            </button>
+            <span class="input-prefix" aria-hidden="true">↗</span>
+            <input id="firmware-url" name="firmwareUrl" type="url" placeholder="https://example.com/firmware.zip" autocomplete="off" required />
+            <button type="submit" id="inspect-btn" class="btn-solid"><span>Inspect archive</span><span aria-hidden="true">→</span></button>
           </div>
         </form>
+        <div class="input-hint"><span class="hint-lock">⌑</span> Remote inspection uses HTTP Range requests where supported. No upload from your device is needed.</div>
 
         <div id="rom-card" class="rom-banner hidden">
           <div class="rom-top">
-            <div class="rom-logo-wrap">
-              <img id="rom-logo" class="rom-logo hidden" alt="OEM logo" />
-              <div id="rom-fallback-icon" class="rom-fallback">?</div>
-            </div>
-            <div class="rom-details">
-              <div class="rom-title-row">
-                <span id="rom-company" class="rom-company">Unknown Vendor</span>
-                <span id="rom-badge" class="rom-badge">Unknown ROM</span>
-              </div>
-              <p id="rom-archive-name" class="rom-filename">firmware.zip</p>
-            </div>
+            <div class="rom-logo-wrap"><img id="rom-logo" class="rom-logo hidden" alt="OEM logo" /><div id="rom-fallback-icon" class="rom-fallback">?</div></div>
+            <div class="rom-details"><div class="rom-title-row"><span id="rom-company" class="rom-company">Unknown Vendor</span><span id="rom-badge" class="rom-badge">Unknown ROM</span></div><p id="rom-archive-name" class="rom-filename">firmware.zip</p></div>
             <div class="rom-size-pill" id="rom-size">0 GB</div>
           </div>
-
           <div id="dev-clues" class="dev-clues">
-            <div class="dev-pill">
-              <span>Codename</span>
-              <strong id="dev-codename">—</strong>
-            </div>
-            <div class="dev-pill">
-              <span>Build</span>
-              <strong id="dev-build">—</strong>
-            </div>
-            <div class="dev-pill">
-              <span>Format</span>
-              <strong id="dev-format">—</strong>
-            </div>
-            <div class="dev-pill">
-              <span>Entries</span>
-              <strong id="dev-entries">—</strong>
-            </div>
+            <div class="dev-pill"><span>Codename</span><strong id="dev-codename">—</strong></div>
+            <div class="dev-pill"><span>Build</span><strong id="dev-build">—</strong></div>
+            <div class="dev-pill"><span>Format</span><strong id="dev-format">—</strong></div>
+            <div class="dev-pill"><span>ZIP entries</span><strong id="dev-entries">—</strong></div>
           </div>
         </div>
       </section>
 
       <section id="job-progress-card" class="glass-panel job-progress-card hidden" aria-live="polite"></section>
       <section id="download-ready-card" class="glass-panel download-card hidden" aria-live="polite">
-        <div class="download-meta">
-          <span class="download-badge">Ready</span>
-          <div>
-            <h3 id="download-title">boot.img</h3>
-            <p id="download-sub">Auto-deletes in <strong id="ttl-countdown">60:00</strong></p>
-          </div>
-        </div>
-        <a id="download-link" href="#" class="btn-solid">Download</a>
+        <div class="download-meta"><span class="download-badge">READY</span><div><h3 id="download-title">boot.img</h3><p>Temporary download · expires in <strong id="ttl-countdown">60:00</strong></p></div></div>
+        <a id="download-link" href="#" class="btn-solid">Download files <span aria-hidden="true">↓</span></a>
       </section>
 
       <section class="glass-panel partitions-panel">
         <div class="toolbar">
-          <div class="toolbar-title">
-            <h2>Partitions</h2>
-            <span id="partition-count" class="muted-count">Awaiting archive</span>
-          </div>
-
+          <div class="toolbar-title"><div class="section-kicker">FIRMWARE CONTENTS</div><h2>Partitions <span id="partition-count" class="muted-count">Awaiting archive</span></h2><p class="section-subtitle">Choose a partition to extract it, or enable selection mode for a batch.</p></div>
           <div class="toolbar-controls">
-            <button type="button" id="select-mode-btn" class="tool-chip" aria-pressed="false">
-              Select
-            </button>
-            <button type="button" id="select-common-btn" class="tool-chip" disabled>
-              Common
-            </button>
-            <button type="button" id="select-all-btn" class="tool-chip" disabled>
-              All
-            </button>
-            <button type="button" id="deselect-all-btn" class="tool-chip" disabled>
-              None
-            </button>
+            <button type="button" id="select-mode-btn" class="tool-chip" aria-pressed="false">Select mode</button>
+            <button type="button" id="select-common-btn" class="tool-chip" disabled>Common</button>
+            <button type="button" id="select-all-btn" class="tool-chip" disabled>All</button>
+            <button type="button" id="deselect-all-btn" class="tool-chip" disabled>None</button>
           </div>
         </div>
-
-        <div id="search-row" class="search-row hidden">
-          <input
-            id="partition-search"
-            type="search"
-            placeholder="Filter partitions (e.g. boot, init_boot, dtbo, vendor_boot)..."
-          />
-        </div>
-
-        <div id="partition-grid" class="partition-grid">
-          <div class="empty-state">
-            Paste a firmware URL above to scan <code>payload.bin</code> or direct partition images.
-          </div>
-        </div>
-
-        <div id="batch-bar" class="batch-bar hidden">
-          <span id="selected-counter">0 selected</span>
-          <div class="batch-actions">
-            <button type="button" id="clear-selection-btn" class="tool-chip">Clear</button>
-            <button type="button" id="extract-selected-btn" class="btn-solid">Extract Selected</button>
-          </div>
-        </div>
+        <div id="search-row" class="search-row hidden"><span aria-hidden="true">⌕</span><input id="partition-search" type="search" placeholder="Search boot, init_boot, vendor_boot, vbmeta…" /></div>
+        <div id="partition-grid" class="partition-grid"><div class="empty-state"><span class="empty-icon">⌁</span><strong>No archive inspected</strong><span>Paste a firmware URL above to scan for <code>payload.bin</code> or direct partition images.</span></div></div>
+        <div id="batch-bar" class="batch-bar hidden"><span id="selected-counter">0 selected</span><div class="batch-actions"><button type="button" id="clear-selection-btn" class="tool-chip">Clear selection</button><button type="button" id="extract-selected-btn" class="btn-solid">Extract selected <span aria-hidden="true">→</span></button></div></div>
       </section>
 
       <section class="glass-panel history-panel">
-        <div class="toolbar">
-          <div class="toolbar-title">
-            <h2>History</h2>
-            <span id="history-count" class="muted-count">Recent sessions</span>
-          </div>
-          <button type="button" id="clear-history-btn" class="tool-chip">Clear</button>
-        </div>
-        <div id="history-list" class="history-list">
-          <div class="empty-state">No firmware links inspected yet.</div>
-        </div>
+        <div class="toolbar history-toolbar"><div class="toolbar-title"><div class="section-kicker">ON THIS DEVICE</div><h2>Recent inspections <span id="history-count" class="muted-count">Recent sessions</span></h2></div><button type="button" id="clear-history-btn" class="tool-chip">Clear history</button></div>
+        <div id="history-list" class="history-list"><div class="empty-state">No firmware links inspected yet.</div></div>
+        <p class="history-privacy">History is stored locally in this browser. Clearing browser site data may remove it.</p>
       </section>
+
+      <section class="about-strip"><div><span class="about-mark">i/f</span><div><strong>Built for Android firmware exploration.</strong><p>Small, selective, and still evolving.</p></div></div><a href="https://github.com/kidd0ias/imgfetch" target="_blank" rel="noopener noreferrer">View project on GitHub ↗</a></section>
     </main>
 
-    <footer class="footer">
-      <div class="credits-row">
-        <span>Built by</span>
-        <a href="https://github.com/kidd0ias" target="_blank" rel="noopener noreferrer" class="credit-link">
-          <svg class="gh-icon" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.03 11.03 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"></path>
-          </svg>
-          <span>kidd0ias</span>
-        </a>
-        <span class="sep">•</span>
-        <a href="https://github.com/kidd0ias/imgfetch" target="_blank" rel="noopener noreferrer" class="credit-link">
-          Repository
-        </a>
-        <span class="sep">•</span>
-        <span class="license-tag">MIT License</span>
-      </div>
-      <p class="ai-credit">Also thanks for the help of AI.</p>
-    </footer>
+    <footer class="footer"><div class="footer-main"><span>imgfetch <b class="footer-beta">BETA</b></span><span>Independent project · MIT License</span><span>Built by <a href="https://github.com/kidd0ias" target="_blank" rel="noopener noreferrer">kidd0ias</a></span></div><p>Pre-release software. Features and behavior may change without notice.</p><p class="ai-credit">Also thanks for the help of AI.</p></footer>
   </div>
 
-  <div id="capacity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card glass-panel">
-      <div class="modal-icon">!</div>
-      <h3 id="modal-title">Server Usage Is Full</h3>
-      <p>
-        imgfetch has reached its active extraction capacity right now. Please wait 1 to 2 hours and try again.
-      </p>
-      <button type="button" id="close-modal-btn" class="btn-solid full-width">Understood</button>
-    </div>
-  </div>
-
+  <div id="capacity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-card glass-panel"><div class="modal-icon">!</div><h3 id="modal-title">Server capacity reached</h3><p>imgfetch has reached its current active extraction capacity. Please wait a little while and try again.</p><button type="button" id="close-modal-btn" class="btn-solid full-width">Understood</button></div></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
-
   <script src="app.js"></script>
 </body>
 </html>
