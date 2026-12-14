@@ -1,34 +1,82 @@
 ![imgfetch banner](assets/banner-dark.png)
 
-# imgfetch
+# imgfetch — Android Firmware Inspector
 
-Extract specific `.img` partitions (`boot.img`, `init_boot.img`, `vendor_boot.img`, `dtbo.img`, `vbmeta.img`, and more) directly from Android recovery or full OTA `.zip` URLs using **HTTP Range requests** — no multi-gigabyte download required.
+<sup><strong> BETA / PRE-RELEASE SOFTWARE </strong></sup>
 
-## Highlights
+**imgfetch** remotely inspects Android recovery and full OTA ZIP archives, discovers available partition images, and extracts selected `.img` files. It uses HTTP Range requests to read only the relevant parts of a remote archive when the host supports the required range behavior.
 
-- **Remote HTTP Range Inspection:** Scans ZIP headers and `payload.bin` metadata over range requests so you only pull what you need.
-- **ROM & Developer Clues:** Identifies OEM and custom ROMs (Google Pixel, Xiaomi / HyperOS, OnePlus, Nothing, Samsung, LineageOS, crDroid, Evolution X, or **Unknown ROM**) along with codename, build ID, archive format, and entry count.
-- **Fast Single & Batch Extraction:** Grab a single `.img` immediately or switch on **Select Mode** with **Select Common**, **Select All**, and **Deselect All** to bundle multiple partitions into a `.zip`.
-- **60-Minute TTL & Capacity Guard:** Extracted files auto-expire after 60 minutes, and a capacity modal/notice appears when active server usage hits its limit.
-- **Quality-of-Life UX:** Keeps recent firmware URLs in local browser history, surfaces toast notifications, and supports Dark and Light themes across desktop and mobile.
+> [!WARNING]
+> **This is a beta build, not the final version or a stable release.** imgfetch is actively being developed. Many bugs may still be undiscovered, features may be incomplete, and behavior or APIs may change. Inspection results and extracted files can be incorrect or incomplete. Verify important images independently before flashing or otherwise relying on them. Use at your own risk and report issues with enough detail to reproduce them.
 
-## Self-Host on Render
+## What it can do
 
-Want your own instance or custom ROM rules? You can deploy **imgfetch** in minutes:
+- **Remote ZIP inspection:** reads ZIP metadata using HTTP Range requests rather than requiring a full archive download when the remote server supports byte ranges.
+- **Payload inspection:** reads `payload.bin` metadata and lists partition names and sizes.
+- **Firmware clues:** attempts to identify OEM / ROM family, archive name, device codename, build ID, package format, and ZIP entry count. These are heuristics, not guaranteed identifications.
+- **Selective extraction:** extracts one partition or a selected batch of partition images into a downloadable ZIP.
+- **Background jobs:** reports queued/running/completed/failed/cancelled states, with progress polling, cancellation requests, and retry support.
+- **SHA-256 summaries:** calculates a SHA-256 digest for each output. For payload images, the app can report manifest verification when a trusted expected partition hash is present. For direct ZIP images, the digest is calculated without a trusted reference hash in this flow.
+- **Temporary storage:** generated files are temporary and are subject to a 60-minute time-to-live (TTL).
+- **Browser conveniences:** recent inspection links are stored in the browser's local storage; dark and light themes are available.
 
-1. **Fork the repo** on GitHub (`kidd0ias/imgfetch`) to your account.
-2. **Edit on `main`** (`backend/`, `docs/`, `requirements.txt`, or `README.md`) if you want any tweaks.
-3. **Create a Web Service on Render:**
-   - Sign in to [Render](https://render.com) with GitHub and select **New + → Web Service**.
-   - Connect your forked `imgfetch` repository (`main` branch).
-   - Set **Language** to `Python` and leave **Root Directory** blank.
-   - Set **Build Command** to `pip install -r requirements.txt`.
-   - Set **Start Command** to `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
-   - Pick the **Free** (`$0 / month`) plan and click **Deploy web service**.
-4. **Test your deployment** once live by pasting a direct recovery or full OTA `.zip` URL.
+## Important limitations
 
-## Credits & License
+- Remote inspection depends on the source server supporting the HTTP Range behavior required by the application. Servers, CDNs, redirects, or signed links may behave differently.
+- `payload.bin` must be stored uncompressed inside the ZIP for the current Range-based flow.
+- Some OTA payload operation types or firmware layouts may not be supported. A partition can be listed but still fail during extraction.
+- ROM/vendor/build detection is best-effort and may be wrong or incomplete.
+- A calculated SHA-256 digest proves the bytes that imgfetch processed; it does not by itself prove that an image is authentic or safe. A digest is only compared against a trusted manifest value when one is available.
+- The beta job registry is in process memory and extracted files are on the instance's temporary filesystem. A Render restart, redeploy, or instance replacement can interrupt jobs and make their status or files unavailable.
+- The current beta deployment is designed for **one Render instance and one Uvicorn worker**. It is not a durable distributed job queue and is not ready for horizontal scaling.
+- Capacity limits and cleanup behavior are safeguards, not guarantees of uninterrupted service or permanent storage.
+
+## Beta status and feedback
+
+This project is under active development. Expect rough edges, undiscovered bugs, occasional failed jobs, and changes between beta updates. Please include the following when reporting an issue:
+
+1. The firmware source type (recovery ZIP or OTA ZIP) and a redacted example URL/domain if possible.
+2. The partition name(s) involved.
+3. The exact error shown by the app.
+4. Relevant Render log output and the approximate time of the attempt.
+5. Whether inspection succeeded and extraction failed, or both failed.
+
+Do not post private signed URLs, access tokens, cookies, or other credentials in public issue reports.
+
+**There is no guarantee that beta output is suitable for flashing.** Always independently verify critical images and follow the device manufacturer's or ROM maintainer's instructions.
+
+## Deployment notes
+
+The hosted development service is deployed separately from the production `main` branch. Development changes should be made on the `beta` branch and deployed to the separate beta Render service. Do not assume that the beta service represents the stable production version.
+
+For self-hosting, use your own fork and deployment. The following is a basic Render setup:
+
+1. Fork the repository.
+2. Create a Render **Web Service** connected to your fork.
+3. Choose the Python runtime and leave the root directory blank.
+4. Build command: `pip install -r requirements.txt`
+5. Start command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
+6. For this beta job implementation, configure a single instance and a single Uvicorn worker.
+
+Your own deployment may require additional security, storage, and operational configuration. Review [SECURITY_NOTES.md](SECURITY_NOTES.md) before exposing an instance publicly.
+
+## Development
+
+The project is developed in stages. The current beta includes the security foundation and asynchronous extraction-job workflow, but validation is ongoing. The automated tests are not a substitute for testing against real firmware archives and a live deployment.
+
+Useful project files:
+
+- `backend/main.py` — FastAPI routes and extraction jobs
+- `backend/remote_zip.py` — remote ZIP and HTTP Range handling
+- `backend/payload_parser.py` — Android payload metadata and partition extraction
+- `backend/security.py` — URL and outbound-request protections
+- `backend/storage.py` — temporary storage and capacity handling
+- `docs/` — browser interface
+- `tests/` — automated tests
+
+## Credits and license
 
 - Built by [kidd0ias](https://github.com/kidd0ias).
+- Repository: [kidd0ias/imgfetch](https://github.com/kidd0ias/imgfetch)
 - Also thanks for the help of AI.
 - Released under the [MIT License](LICENSE).
