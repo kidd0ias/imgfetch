@@ -500,6 +500,52 @@ code {
   cursor: not-allowed;
 }
 
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--danger);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--panel-hover);
+  border-color: var(--accent);
+}
+
 .input-hint {
   display: flex;
   align-items: center;
@@ -713,6 +759,7 @@ code {
 .job-progress-track { height: 6px; overflow: hidden; border-radius: 99px; background: var(--bg-raised); border: 1px solid var(--line); }
 .job-progress-fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.25s ease; }
 .job-percent { color: var(--accent); font-family: "JetBrains Mono", monospace; font-size: 11px; }
+.job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .job-action { align-self: flex-start; }
 
 .job-error {
@@ -751,7 +798,9 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 15px;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -765,10 +814,38 @@ code {
   background: var(--panel-hover);
 }
 
-.history-info { min-width: 0; }
-.history-title { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.history-url { overflow: hidden; max-width: 680px; margin-top: 2px; color: var(--faint); font-family: "JetBrains Mono", monospace; font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
-.history-action { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 11px; }
+.history-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.history-title {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-url {
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--faint);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-action {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+}
+
 .history-item:hover .history-action { color: var(--text); }
 .history-privacy { margin-top: 10px; color: var(--faint); font-size: 11px; }
 
@@ -831,8 +908,13 @@ code {
 }
 
 .toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 10px 14px;
   border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
   border-radius: 8px;
   background: var(--panel-solid);
   box-shadow: var(--shadow);
@@ -841,6 +923,21 @@ code {
   animation: toast-in 0.18s ease;
 }
 
+.toast.toast-error { border-left-color: var(--danger); }
+.toast.toast-warn { border-left-color: var(--amber); }
+
+.toast-close {
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px;
+}
+
+.toast-close:hover { color: var(--text); }
 .toast[style*="opacity: 0"] { pointer-events: none; }
 
 @keyframes toast-in {
@@ -866,7 +963,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .toolbar-controls { justify-content: flex-start; }
   .dev-clues { grid-template-columns: repeat(2, 1fr); }
   .partition-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .history-url { max-width: 58vw; }
   .download-card, .batch-bar { flex-direction: column; align-items: stretch; }
 }
 
@@ -879,4 +975,5 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .input-prefix { display: none; }
   .input-wrapper input { padding: 6px 4px; }
   .btn-solid { width: 100%; }
-              }
+  }
+  
