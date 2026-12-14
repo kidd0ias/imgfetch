@@ -1,4 +1,5 @@
 from pathlib import Path
+import logging
 import re
 from urllib.parse import urlparse
 import httpx
@@ -16,6 +17,7 @@ from backend.payload_parser import (
 from backend.remote_zip import RemoteRangeError, RemoteZipReader
 
 app = FastAPI(title="imgfetch")
+logger = logging.getLogger("imgfetch")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DOCS_DIR = BASE_DIR / "docs"
@@ -426,7 +428,18 @@ async def _run_extraction(job: ExtractionJob):
         if job_dir:
             shutil.rmtree(job_dir, ignore_errors=True)
     except Exception as exc:
-        _job_update(job, status="failed", error="Unexpected extraction error. Check Render logs.", message="Extraction failed", current_partition=None)
+        logger.exception(
+            "Unexpected extraction error for job %s (partitions=%s)",
+            job.id,
+            job.partitions,
+        )
+        _job_update(
+            job,
+            status="failed",
+            error=f"Unexpected extraction error: {type(exc).__name__}: {exc}",
+            message="Extraction failed",
+            current_partition=None,
+        )
         if job_dir:
             shutil.rmtree(job_dir, ignore_errors=True)
     finally:
