@@ -4,6 +4,9 @@
 
 Extract specific `.img` partitions (`boot.img`, `init_boot.img`, `vendor_boot.img`, `dtbo.img`, `vbmeta.img`, and more) directly from Android recovery or full OTA `.zip` URLs using **HTTP Range requests** — no multi-gigabyte download required.
 
+> [!NOTE]
+> **Looking for upcoming features or the beta branch?** Check out the [`beta` branch](https://github.com/kidd0ias/imgfetch/tree/beta "Beta branch"). Keep in mind that **`beta` is not the final version** — it is actively being developed and may contain undiscovered bugs, rough edges, incomplete features, inaccurate metadata, or failed extractions. Verify critical images independently before flashing, and use it at your own risk.
+
 ## Highlights
 
 - **Remote HTTP Range Inspection:** Scans ZIP headers and `payload.bin` metadata over range requests so you only pull what you need.
