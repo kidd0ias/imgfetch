@@ -795,3 +795,20 @@ h2 {
     max-width: none;
   }
   }
+
+
+/* V1.1 beta extraction jobs */
+.beta-tag { display:inline-flex; margin-left:8px; padding:3px 7px; border-radius:6px; font-size:.65rem; font-weight:800; letter-spacing:.08em; color:#fff; background:#8b5cf6; vertical-align:middle; }
+.job-progress-card { margin:18px 0; padding:18px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--bg-card, var(--bg-input)); }
+.job-heading { font-weight:750; font-size:1rem; }
+.job-detail { margin:8px 0 12px; color:var(--text-secondary, #a1a1aa); font-size:.88rem; overflow-wrap:anywhere; }
+.job-progress-track { height:10px; overflow:hidden; border-radius:99px; background:var(--line-soft); }
+.job-progress-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,#6366f1,#22c55e); transition:width .25s ease; }
+.job-percent { margin-top:7px; font-size:.8rem; font-weight:700; text-align:right; }
+.job-action { margin-top:12px; }
+.job-error { color:#ef4444; overflow-wrap:anywhere; }
+
+.job-image-summary { display:grid; gap:10px; margin-top:14px; }
+.job-image-row { display:grid; gap:5px; padding:10px; border-radius:10px; background:var(--bg-input); font-size:.8rem; }
+.job-image-row code { overflow-wrap:anywhere; color:var(--text-secondary, #a1a1aa); }
+.job-image-row span { color:#16a34a; }

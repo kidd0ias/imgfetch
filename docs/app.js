@@ -312,44 +312,109 @@ function renderPartitions() {
   });
 }
 
+let activeJobId = null;
+let activePollTimer = null;
+
+function renderJobProgress(job) {
+  const panel = document.getElementById("job-progress-card");
+  if (!panel) return;
+  panel.classList.remove("hidden");
+  panel.replaceChildren();
+  const heading = document.createElement("div");
+  heading.className = "job-heading";
+  heading.textContent = job.status === "completed" ? "Extraction complete" :
+    job.status === "failed" ? "Extraction failed" : job.status === "cancelled" ? "Extraction cancelled" : "Extracting firmware partitions";
+  const detail = document.createElement("p");
+  detail.className = "job-detail";
+  detail.textContent = job.current_partition ? `${job.message} · ${job.current_partition}.img` : (job.message || job.status);
+  const track = document.createElement("div");
+  track.className = "job-progress-track";
+  const fill = document.createElement("div");
+  fill.className = "job-progress-fill";
+  fill.style.width = `${Math.max(0, Math.min(100, job.progress || 0))}%`;
+  track.appendChild(fill);
+  const percent = document.createElement("div");
+  percent.className = "job-percent";
+  percent.textContent = `${job.progress || 0}%`;
+  panel.append(heading, detail, track, percent);
+  if (["queued", "running"].includes(job.status)) {
+    const cancel = document.createElement("button");
+    cancel.type = "button"; cancel.className = "btn btn-secondary job-action"; cancel.textContent = "Cancel extraction";
+    cancel.addEventListener("click", cancelActiveJob);
+    panel.appendChild(cancel);
+  } else if (job.status === "failed" || job.status === "cancelled") {
+    const error = document.createElement("p"); error.className = "job-error"; error.textContent = job.error || "The job did not finish."; panel.appendChild(error);
+    const retry = document.createElement("button"); retry.type = "button"; retry.className = "btn btn-secondary job-action"; retry.textContent = "Retry extraction";
+    retry.addEventListener("click", () => extractPartitions(window.lastRequestedPartitions || [])); panel.appendChild(retry);
+  } else if (job.status === "completed" && job.result) {
+    const result = job.result;
+    if (downloadTitle) downloadTitle.textContent = `${result.filename} (${formatBytes(result.size_bytes)})`;
+    if (downloadLink) downloadLink.href = result.download_url;
+    if (downloadReadyCard) downloadReadyCard.classList.remove("hidden");
+    startTtlTimer(result.ttl_seconds || 3600);
+    if (Array.isArray(result.images) && result.images.length) {
+      const summary = document.createElement("div");
+      summary.className = "job-image-summary";
+      result.images.forEach((image) => {
+        const row = document.createElement("div"); row.className = "job-image-row";
+        const name = document.createElement("strong"); name.textContent = `${image.filename} · ${formatBytes(image.size_bytes)}`;
+        const hash = document.createElement("code"); hash.textContent = `SHA-256: ${image.sha256}`;
+        const verification = document.createElement("span");
+        verification.textContent = image.verification === "manifest_verified" ? "Manifest hash verified" : "SHA-256 calculated (no reference hash)";
+        row.append(name, hash, verification); summary.appendChild(row);
+      });
+      panel.appendChild(summary);
+    }
+    showToast(`${result.filename} is ready to download.`);
+  }
+}
+
+async function pollExtractionJob(jobId) {
+  try {
+    const response = await fetch(`/api/jobs/${jobId}`);
+    const job = await response.json();
+    if (!response.ok) throw new Error(job.detail || "Could not read job status.");
+    renderJobProgress(job);
+    if (["queued", "running"].includes(job.status)) {
+      activePollTimer = setTimeout(() => pollExtractionJob(jobId), 700);
+    } else {
+      activeJobId = null;
+      if (extractSelectedBtn) extractSelectedBtn.disabled = false;
+    }
+  } catch (error) {
+    showToast(error.message || "Lost connection to extraction job.");
+    activeJobId = null;
+    if (extractSelectedBtn) extractSelectedBtn.disabled = false;
+  }
+}
+
+async function cancelActiveJob() {
+  if (!activeJobId) return;
+  try {
+    await fetch(`/api/jobs/${activeJobId}/cancel`, { method: "POST" });
+    showToast("Cancellation requested…");
+  } catch { showToast("Could not send cancellation request."); }
+}
+
 async function extractPartitions(partitionNames) {
   if (!currentUrl || partitionNames.length === 0) return;
-
+  window.lastRequestedPartitions = [...partitionNames];
+  if (activePollTimer) clearTimeout(activePollTimer);
   if (extractSelectedBtn) extractSelectedBtn.disabled = true;
-  const label =
-    partitionNames.length === 1
-      ? `${partitionNames[0]}.img`
-      : `${partitionNames.length} partitions`;
-  showToast(`Extracting ${label}...`);
-
+  const label = partitionNames.length === 1 ? `${partitionNames[0]}.img` : `${partitionNames.length} partitions`;
+  showToast(`Starting extraction of ${label}…`);
   try {
     const response = await fetch("/api/extract", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        url: currentUrl,
-        partitions: partitionNames,
-      }),
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: currentUrl, partitions: partitionNames }),
     });
-
     const data = await response.json();
-    if (response.status === 503) {
-      toggleCapacityModal(true);
-      return;
-    }
-    if (!response.ok) {
-      showToast(data.detail || "Extraction failed.");
-      return;
-    }
-
-    if (downloadTitle) downloadTitle.textContent = `${data.filename} (${formatBytes(data.size_bytes)})`;
-    if (downloadLink) downloadLink.href = data.download_url;
-    if (downloadReadyCard) downloadReadyCard.classList.remove("hidden");
-    startTtlTimer(data.ttl_seconds || 3600);
-    showToast(`${data.filename} is ready to download.`);
+    if (response.status === 503) { toggleCapacityModal(true); if (extractSelectedBtn) extractSelectedBtn.disabled = false; return; }
+    if (!response.ok) { showToast(data.detail || "Could not start extraction."); if (extractSelectedBtn) extractSelectedBtn.disabled = false; return; }
+    activeJobId = data.job_id;
+    pollExtractionJob(activeJobId);
   } catch {
-    showToast("Network error while extracting partitions.");
-  } finally {
+    showToast("Network error while starting extraction.");
     if (extractSelectedBtn) extractSelectedBtn.disabled = false;
   }
 }
