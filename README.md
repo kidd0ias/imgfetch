@@ -2,12 +2,14 @@
 
 # imgfetch — Android Firmware Inspector
 
-<sup><strong> BETA / PRE-RELEASE SOFTWARE </strong></sup>
+<sup><strong> BETA / PRE-RELEASE VERSION </strong></sup>
 
 **imgfetch** remotely inspects Android recovery and full OTA ZIP archives, discovers available partition images, and extracts selected `.img` files. It uses HTTP Range requests to read only the relevant parts of a remote archive when the host supports the required range behavior.
 
 > [!WARNING]
 > **This is a beta build, not the final version or a stable release.** imgfetch is actively being developed. Many bugs may still be undiscovered, features may be incomplete, and behavior or APIs may change. Inspection results and extracted files can be incorrect or incomplete. Verify important images independently before flashing or otherwise relying on them. Use at your own risk and report issues with enough detail to reproduce them.
+>
+> If you want the stable version, go to [**this link**](https://github.com/kidd0ias/imgfetch/tree/main "Stable version")
 
 ## What it can do
 
